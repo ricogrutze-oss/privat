@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fafafa" id="themeColor">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Fernwärme">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Fernwärmezähler</title>
+<style>
+:root{--bg:#fafafa;--card:#fff;--line:#dbdbdb;--fg:#262626;--mut:#737373;--acc:#2e9e44;--acc2:#e6f4e9;--warn:#d97706;--warn2:#fdf1dc;--err:#dc2f3a;--err2:#fde8ea;--inset:#f2f2f2;--sh:0 1px 3px rgba(0,0,0,.06);--fs:15px}
+[data-theme=dark]{--bg:#000;--card:#121212;--line:#2a2a2a;--fg:#f5f5f5;--mut:#a3a3a3;--acc:#8cc63f;--acc2:#1b2511;--warn:#f0a43a;--warn2:#2a1f0c;--err:#ff6b73;--err2:#2c1315;--inset:#1c1c1c;--sh:none}
+body.big{--fs:18px;--line:#9a9a9a}
+[data-theme=dark] body.big{--line:#6a6a6a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:var(--fs)/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.app{height:100dvh;display:flex;flex-direction:column;max-width:720px;margin:0 auto;background:var(--bg)}
+.mut{color:var(--mut)}.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.86em}
+h2{font-size:1.05em;margin:0 0 8px;font-weight:650}
+p{margin:6px 0}
+.top{padding:calc(10px + env(safe-area-inset-top)) 14px 6px;border-bottom:1px solid var(--line);background:var(--bg)}
+.stories{display:flex;justify-content:space-around;gap:6px}
+.st{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:64px;min-height:44px;cursor:pointer;font-size:.74em;color:var(--fg);text-align:center}
+.st:disabled{opacity:.45;cursor:default}
+.ring{position:relative;width:62px;height:62px;border-radius:50%}
+.ring::before{content:"";position:absolute;inset:0;border-radius:50%;background:var(--line)}
+.ring .in{position:absolute;inset:3px;border-radius:50%;background:var(--card);display:grid;place-items:center;color:var(--fg)}
+.ring svg{width:26px;height:26px}
+.st.pri .ring::before{background:conic-gradient(var(--acc) 0 100%)}
+.st.act .ring::before{background:conic-gradient(var(--acc) 0 28%,var(--line) 0);animation:spin 1s linear infinite}
+.st.done .ring::before{background:var(--acc)}.st.done .in{background:var(--acc2);color:var(--acc)}
+.st.bad .ring::before{background:var(--err)}.st.bad .in{background:var(--err2);color:var(--err)}
+.st .badge{position:absolute;right:-2px;top:-2px;width:20px;height:20px;border-radius:50%;background:var(--err);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
+@keyframes spin{to{transform:rotate(360deg)}}
+.connRow{display:flex;justify-content:center;margin:8px 0 4px}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;min-height:44px;border:1px solid var(--line);border-radius:22px;background:var(--card);font-size:.9em;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.pill::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--mut)}
+.pill.on::before{background:var(--acc)}
+#prog{height:3px;border-radius:2px;background:var(--line);overflow:hidden;visibility:hidden;margin:2px 0 4px}
+#progBar{height:100%;width:0;background:var(--acc);transition:width .3s}
+#prog.ind #progBar{width:35%;animation:slide 1.1s ease-in-out infinite}
+@keyframes slide{0%{margin-left:-35%}100%{margin-left:100%}}
+.status{min-height:2.6em;font-size:.88em;color:var(--mut);text-align:center;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.status.ok{color:var(--acc)}.status.warn{color:var(--warn)}.status.err{color:var(--err)}
+main{flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+main::-webkit-scrollbar{display:none}
+.pg{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;overflow-x:hidden;padding:12px 14px 28px;overscroll-behavior:contain}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px;box-shadow:var(--sh)}
+details.card>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:650;list-style:none}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::after{content:"";margin-left:auto;width:8px;height:8px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
+details.card[open]>summary::after{transform:rotate(-135deg)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
+.btn{font:inherit;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+[data-theme=dark] .btn.pri{color:#10150a}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.danger{color:var(--err);border-color:var(--err)}
+label.f{display:block;margin:10px 0 0;font-size:.82em;color:var(--mut)}
+label.f input,label.f select,.inp{display:block;width:100%;margin-top:4px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--inset);color:var(--fg);font:inherit}
+label.f input[type=checkbox]{display:inline-block;width:22px;min-height:22px;margin:0 8px 0 0;vertical-align:middle}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;color:var(--fg);font-size:1em;margin:0}
+.sw input{appearance:none;-webkit-appearance:none;width:50px;height:30px;border-radius:15px;background:var(--line);position:relative;flex:none;margin:0;cursor:pointer;transition:background .2s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.sw input:checked{background:var(--acc)}.sw input:checked::after{left:23px}
+.kpi{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kpi>div{background:var(--inset);border-radius:12px;padding:10px 12px;min-width:0}
+.kpi span{display:block;font-size:.78em;color:var(--mut)}
+.kpi b{display:block;font-size:1.12em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kpi .big{grid-column:1/-1;background:var(--acc2)}.kpi .big b{font-size:1.5em;color:var(--acc)}
+.chk{list-style:none;margin:0;padding:0}
+.chk li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line)}.chk li:first-child{border-top:0}
+.chk svg{flex:none;width:20px;height:20px;margin-top:1px}
+.chk .ok svg{color:var(--acc)}.chk .warn svg{color:var(--warn)}.chk .inf svg{color:var(--mut)}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.kv:first-child{border-top:0}
+.kv>div:first-child{min-width:0}.kv>div:last-child{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kv small{display:block;color:var(--mut)}
+.kv2{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-top:8px}.kv2 span{display:block;font-size:.76em;color:var(--mut)}.kv2 b{font-variant-numeric:tabular-nums}
+.hrow{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 10px;cursor:pointer;min-height:44px}
+.delta{color:var(--acc);font-size:.86em}
+#logbox{height:300px;overflow:auto;white-space:pre-wrap;word-break:break-all;background:var(--inset);border-radius:12px;padding:8px;margin-top:8px}
+nav{display:flex;border-top:1px solid var(--line);background:var(--card);padding-bottom:env(safe-area-inset-bottom)}
+nav button{all:unset;box-sizing:border-box;flex:1;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:.72em;color:var(--mut);cursor:pointer}
+nav button svg{width:24px;height:24px}
+nav button.act{color:var(--acc);font-weight:650}
+#sheetBg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:720px;max-height:88dvh;overflow-y:auto;background:var(--bg);border-radius:22px 22px 0 0;padding:8px 14px calc(18px + env(safe-area-inset-bottom))}
+.sheet .grab{width:44px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 12px}
+.undo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:30;background:#262626;color:#fff;border-radius:14px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+.undo button{font:inherit;min-height:44px;padding:0 14px;border:0;border-radius:10px;background:transparent;color:#9be39b;font-weight:650;cursor:pointer}
+#printArea{display:none}
+@media print{
+  @page{margin:14mm}
+  html,body{height:auto;background:#fff;color:#000}
+  .app,#sheetBg,.undo{display:none!important}
+  #printArea{display:block!important;font:11pt/1.35 Arial,sans-serif;color:#000}
+  #printArea h1{font-size:18pt;margin:0 0 2mm}#printArea h2{font-size:12pt;margin:6mm 0 2mm;border-bottom:1px solid #999;padding-bottom:1mm;break-after:avoid}
+  #printArea table{width:100%;border-collapse:collapse;font-size:9.5pt}
+  #printArea td,#printArea th{border:1px solid #bbb;padding:1.5mm 2mm;text-align:left;vertical-align:top}
+  #printArea tr{break-inside:avoid}
+  #printArea td.r{text-align:right;white-space:nowrap}
+  #printArea .meta{color:#444;margin-bottom:3mm}
+  #printArea .w{color:#9a5b00}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-read" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+<symbol id="i-print" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"/><path d="M3.3 17a10 10 0 1 1 17.4 0"/></symbol>
+<symbol id="i-hist" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 14.5a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h0a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v0a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+<symbol id="i-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+</defs></svg>
+
+<div class="app" id="app">
+  <div class="top">
+    <div class="stories">
+      <button class="st pri" id="stRead"><span class="ring"><span class="in"><svg><use href="#i-read"/></svg></span></span>Auslesen</button>
+      <button class="st" id="stMon"><span class="ring"><span class="in"><svg><use href="#i-cal"/></svg></span></span>Monate</button>
+      <button class="st" id="stCsv" disabled><span class="ring"><span class="in"><svg><use href="#i-file"/></svg></span></span>CSV</button>
+      <button class="st" id="stPdf" disabled><span class="ring"><span class="in"><svg><use href="#i-print"/></svg></span></span>Als PDF</button>
+    </div>
+    <div class="connRow"><span id="connPill" class="pill" role="button" tabindex="0">getrennt</span></div>
+    <div id="prog"><div id="progBar"></div></div>
+    <div id="status" class="status">Bereit – Kopf auf die optische Schnittstelle des Zählers setzen und „Auslesen“ tippen.</div>
+  </div>
+
+  <main id="pages">
+    <section class="pg" id="pg-werte">
+      <div class="card" id="cEmpty">
+        <h2>Fernwärmezähler auslesen</h2>
+        <p class="mut">Landis+Gyr UH50 / T550 über den optischen Lesekopf (DvBTIR, Bluetooth). Der Zähler schläft: Die App sendet beim Auslesen zuerst automatisch ein Wecksignal und liest danach die Daten.</p>
+        <p class="mut">Kopf gerade und fest auf die optische Schnittstelle setzen, dann oben auf „Auslesen“ tippen. Jede optische Auslesung kostet Batterielaufzeit des Zählers – nicht unnötig oft wiederholen.</p>
+      </div>
+      <div class="card" id="cKpi" hidden>
+        <div class="row between"><h2 id="heatTitle" style="margin:0">Wärmezähler</h2><span class="mut" id="heatTime"></span></div>
+        <div class="kpi" id="kpi" style="margin-top:10px"></div>
+      </div>
+      <div class="card" id="cSince" hidden><h2>Seit Stichtag</h2><div class="kpi" id="since"></div><p class="mut" id="sinceNote" style="margin-bottom:0"></p></div>
+      <div class="card" id="cChecks" hidden><h2>Prüfung</h2><ul class="chk" id="checks"></ul></div>
+      <div class="card" id="cPrev" hidden><h2>Stichtag / Vorjahr</h2><div id="prev"></div></div>
+      <details class="card" id="cAll" hidden><summary>Alle Werte (<span id="nVals">0</span>)</summary><div id="allVals" style="margin-top:6px"></div></details>
+    </section>
+
+    <section class="pg" id="pg-monate">
+      <div class="card">
+        <h2>Monatswerte</h2>
+        <p class="mut">Versuch über M-Bus auf der optischen Schnittstelle (wie das L+G-M-Bus-Modul). Klappt es nicht: Einstellungen → Kommunikation kopieren und mir schicken.</p>
+        <div class="row" style="margin-top:8px">
+          <label class="f" style="margin:0;flex:1;min-width:130px">Monate zurück<input id="monN" type="number" inputmode="numeric" min="1" max="60"></label>
+          <button class="btn pri" id="btnMon" style="align-self:flex-end">Monatswerte lesen</button>
+        </div>
+        <div class="row" style="margin-top:8px"><button class="btn" id="btnCsvMon" disabled>Monatswerte als CSV</button></div>
+        <div id="monInfo" class="mut" style="margin-top:8px"></div>
+      </div>
+      <div id="monList"></div>
+    </section>
+
+    <section class="pg" id="pg-verlauf">
+      <div class="card">
+        <div class="row between"><h2 style="margin:0">Gespeicherte Ablesungen</h2><button class="btn" id="btnSave" disabled>Aktuelle speichern</button></div>
+        <p class="mut" id="histInfo" style="margin-bottom:0">Ablesungen werden auf diesem Gerät gespeichert (Einstellungen → Verlauf).</p>
+      </div>
+      <div id="histList"></div>
+      <div class="row" style="margin:0 0 12px"><button class="btn" id="btnCsvHist" disabled>Verlauf als CSV</button></div>
+    </section>
+
+    <section class="pg" id="pg-einst">
+      <div class="card">
+        <h2>Verbindung</h2>
+        <label class="f">Verbindungsart
+          <select id="transport"><option value="ble">Bluetooth direkt (DvBTIR)</option><option value="serial">COM-Port (PC, Web Serial)</option><option value="demo">Demo (ohne Zähler)</option></select></label>
+        <div class="mut" id="bleInfo" style="margin-top:8px"></div>
+        <div class="row" style="margin-top:8px"><button class="btn" id="btnDisconnect" disabled>Trennen</button><button class="btn" id="btnBleForget">Kopf vergessen</button></div>
+        <p class="mut" style="margin-bottom:0">Auf die Verbindungsanzeige oben tippen: verbinden bzw. trennen. Lange drücken oder doppelt tippen: anderen Bluetooth-Kopf wählen. Der zuletzt benutzte Kopf wird gemerkt, solange die App offen ist – nach einem Neustart nur, wenn der Browser das zulässt.</p>
+        <details style="margin-top:10px"><summary style="min-height:44px;display:flex;align-items:center;cursor:pointer">Erweitert</summary>
+          <label class="f">Wecksignal: Anzahl Nullbytes (Standard 40)<input id="wakeN" type="number" inputmode="numeric" min="5" max="400"></label>
+          <label class="f">Pause vor dem Wecksignal in ms (Standard 600)<input id="wakeMs" type="number" inputmode="numeric" min="0" max="5000"></label>
+          <label class="f">Bluetooth-Service-UUID (optional)<input id="bleS" placeholder="leer = automatisch"></label>
+          <label class="f">Schreib-Characteristic (optional)<input id="bleW" placeholder="leer = automatisch"></label>
+          <label class="f">Benachrichtigungs-Characteristic (optional)<input id="bleN" placeholder="leer = automatisch"></label>
+          <label class="sw" style="margin-top:6px">Alle Bluetooth-Geräte in der Auswahl zeigen<input type="checkbox" id="bleAll"></label>
+        </details>
+      </div>
+      <div class="card">
+        <h2>Darstellung</h2>
+        <label class="f">Design<select id="theme"><option value="light">Hell</option><option value="dark">Dunkel</option><option value="system">System</option></select></label>
+        <label class="sw" style="margin-top:6px">Draußen-Modus (mehr Kontrast, größere Schrift)<input type="checkbox" id="big"></label>
+      </div>
+      <div class="card">
+        <h2>Verlauf</h2>
+        <label class="sw">Jede Ablesung automatisch speichern<input type="checkbox" id="auto"></label>
+        <div class="row" style="margin-top:6px"><button class="btn danger" id="btnHistClear">Verlauf löschen</button></div>
+      </div>
+      <div class="card">
+        <div class="row between"><h2 style="margin:0">Kommunikation</h2><div class="row"><button class="btn" id="btnLogCopy">Kopieren</button><button class="btn" id="btnLogClear">Leeren</button></div></div>
+        <div id="logbox" class="mono"></div>
+      </div>
+      <div class="card">
+        <h2>Info</h2>
+        <div class="kv"><div>Programm</div><div>Fernwärmezähler</div></div>
+        <div class="kv"><div>Version</div><div id="ver"></div></div>
+        <div class="kv"><div>Speicher</div><div id="storeInfo"></div></div>
+        <p class="mut" style="margin-bottom:0">Alle Daten bleiben auf diesem Gerät. Das Tool sendet ausschließlich Lese- und Weckbefehle.</p>
+      </div>
+    </section>
+  </main>
+
+  <nav id="tabs">
+    <button class="act"><svg><use href="#i-gauge"/></svg>Werte</button>
+    <button><svg><use href="#i-cal"/></svg>Monate</button>
+    <button><svg><use href="#i-hist"/></svg>Verlauf</button>
+    <button><svg><use href="#i-gear"/></svg>Einstellungen</button>
+  </nav>
+</div>
+
+<div id="sheetBg" hidden><div class="sheet" id="sheet"></div></div>
+<div class="undo" id="undo" hidden><span id="undoMsg"></span><button id="undoBtn">Rückgängig</button></div>
+<div id="printArea"></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const VERSION='1.0.0';
+const STX=2,ETX=3;
+const BAUD={'0':300,'1':600,'2':1200,'3':2400,'4':4800,'5':9600,'6':19200,'7':38400,'8':57600,'9':115200};
+const enc=s=>Array.from(s,c=>c.charCodeAt(0)&0xff);
+function dec(a){let s='';for(let i=0;i<a.length;i+=4096)s+=String.fromCharCode.apply(null,Array.from(a.slice(i,i+4096)));return s;}
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const FRAMED=(()=>{try{return window.top!==window}catch{return true}})();
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const bcc=a=>{let x=0;for(const b of a)x^=b;return x;};
+const pad=(n,l=2)=>String(n).padStart(l,'0');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtN=(n,d=2)=>isFinite(n)?n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
+const fmtDT=d=>d?`${pad(d.getDate())}.${pad(d.getMonth()+1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`:'';
+const fmtV=v=>typeof v==='number'?v.toLocaleString('de-DE',{maximumFractionDigits:6}):String(v);
+const stamp=()=>{const d=new Date();return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;};
+const icon=n=>`<svg><use href="#i-${n}"/></svg>`;
+
+/* ---------- Einstellungen ---------- */
+const SKEY='fernwaermezaehler.settings';
+const S=Object.assign({transport:'ble',bleS:'',bleW:'',bleN:'',bleAll:false,bleId:'',bleName:'',wakeN:40,wakeMs:600,theme:'light',big:false,auto:true,monN:24},(()=>{try{return JSON.parse(localStorage.getItem(SKEY))||{}}catch{return{}}})());
+const saveS=()=>{try{localStorage.setItem(SKEY,JSON.stringify(S))}catch{}};
+function applyTheme(){const dark=S.theme==='dark'||(S.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme=dark?'dark':'light';document.body.classList.toggle('big',!!S.big);
+  $('#themeColor').content=dark?'#000000':'#fafafa';}
+const bindS=[['transport','#transport'],['theme','#theme'],['big','#big'],['auto','#auto'],['wakeN','#wakeN'],['wakeMs','#wakeMs'],['bleS','#bleS'],['bleW','#bleW'],['bleN','#bleN'],['bleAll','#bleAll'],['monN','#monN']];
+for(const [k,sel] of bindS){const el=$(sel);if(el.type==='checkbox')el.checked=!!S[k];else el.value=S[k];
+  el.addEventListener('change',()=>{S[k]=el.type==='checkbox'?el.checked:(el.type==='number'?(+el.value||S[k]):el.value.trim());saveS();
+    if(k==='theme'||k==='big')applyTheme();
+    if(k==='transport'&&T){try{T.close()}catch{}setConn(false);window._lastBle=null;}});}
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{if(S.theme==='system')applyTheme();});
+applyTheme();
+
+/* ---------- Protokoll-Log ---------- */
+const LOG=[];let logT=null;
+const CTRL={1:'<SOH>',2:'<STX>',3:'<ETX>',4:'<EOT>',6:'<ACK>',21:'<NAK>',13:'',10:'⏎\n'};
+function vis(a,hex){if(hex)return Array.from(a,b=>pad(b.toString(16),2)).join(' ');let s='';for(const b of a)s+=CTRL[b]!==undefined?CTRL[b]:(b<32||b>126?`<${pad(b.toString(16))}>`:String.fromCharCode(b));return s;}
+function log(dir,data,hex){const t=new Date().toLocaleTimeString('de-DE');LOG.push(`${t} ${dir} ${typeof data==='string'?data:vis(data,hex)}`);if(LOG.length>3000)LOG.splice(0,500);
+  clearTimeout(logT);logT=setTimeout(()=>{const b=$('#logbox');const atEnd=b.scrollTop+b.clientHeight>=b.scrollHeight-20;b.textContent=LOG.join('\n');if(atEnd)b.scrollTop=b.scrollHeight;},150);}
+$('#btnLogClear').onclick=()=>{LOG.length=0;$('#logbox').textContent='';};
+$('#btnLogCopy').onclick=async()=>{try{await navigator.clipboard.writeText(LOG.join('\n'));status('Protokoll kopiert.','ok');}catch{status('Kopieren nicht möglich – Text im Feld markieren.','warn');}};
+function status(msg,cls=''){const s=$('#status');s.className='status '+cls;s.textContent=msg;}
+function prog(v){const p=$('#prog');p.style.visibility=v==null?'hidden':'visible';p.classList.toggle('ind',v==='ind');
+  $('#progBar').style.width=typeof v==='number'?Math.max(2,Math.min(100,v))+'%':(v==='ind'?'':'0');}
+
+/* ---------- Transporte (aus der Zählerauslesung übernommen) ---------- */
+class SerialT{
+  constructor(){this.port=null;this.onData=()=>{};this.fixedBaud=false;}
+  async open(cfg){
+    if(!('serial' in navigator))throw new Error('Web Serial nicht verfügbar – am PC Chrome oder Edge verwenden.');
+    if(!this.port)this.port=await navigator.serial.requestPort();
+    this.cfg=cfg;await this.port.open(cfg);this.loop();
+  }
+  loop(){const r=this.port.readable.getReader();this.reader=r;
+    this.reading=(async()=>{try{for(;;){const {value,done}=await r.read();if(done)break;if(value&&value.length)this.onData(value);}}catch(e){log('ERR',e.message)}finally{try{r.releaseLock()}catch{}}})();}
+  async write(u8){const w=this.port.writable.getWriter();try{await w.write(u8)}finally{w.releaseLock()}}
+  async shut(){try{await this.reader?.cancel()}catch{}try{await this.reading}catch{}try{await this.port.close()}catch{}}
+  async setBaud(b,extra={}){await this.shut();this.cfg={...this.cfg,...extra,baudRate:b};await this.port.open(this.cfg);this.loop();}
+  async close(){await this.shut();}
+}
+const KNOWN_UART=[
+  '6e400001-b5a3-f393-e0a9-e50e24dcca9e','0000ffe0-0000-1000-8000-00805f9b34fb','49535343-fe7d-4ae5-8fa9-9fafd205e455',
+  '2456e1b9-26e2-8f83-e744-f34f01e9d701','0000fff0-0000-1000-8000-00805f9b34fb','0000ffb0-0000-1000-8000-00805f9b34fb',
+  '0003cdd0-0000-1000-8000-00805f9b0131','6e400001-b5a3-f393-e0a9-e50e24dc4179'];
+const props=c=>Object.entries({R:c.properties.read,W:c.properties.write,w:c.properties.writeWithoutResponse,N:c.properties.notify,I:c.properties.indicate}).filter(e=>e[1]).map(e=>e[0]).join('');
+/* DvBTIR: Steuerbefehle an den Kopf = 0x80 + ASCII-Zeichen (aus Bluetooth-Mitschnitt der Q4-App).
+   '0'…'9' = Baudrate wie IEC-Kennbuchstabe, 'C','E','A' = Grundeinstellung vor jeder Verbindung,
+   'HV' = Firmware, 'HS' = Seriennummer, 'V' = Akkuspannung. Daten gehen als 7-Bit-ASCII, Parität macht der Kopf. */
+class BleT{
+  constructor(){this.onData=()=>{};this.fixedBaud=false;}
+  async cmd(c){await this.write(new Uint8Array([0x80,...enc(c)]));log('KOPF',c);}
+  async prep(){for(const c of ['0','C','E','A'])await this.cmd(c);}
+  async open(){
+    if(!navigator.bluetooth)throw new Error('Web Bluetooth nicht verfügbar – Chrome auf Android oder PC nötig (iPhone nicht möglich).');
+    const cs=(S.bleS||'').toLowerCase();
+    const opt=[...KNOWN_UART,'device_information','battery_service'];if(cs)opt.unshift(cs);
+    log('INFO','Geräteauswahl geöffnet'+(FRAMED?' (eingebettet)':'')+(IOS?' (iOS-Modus)':''));status('Kopf in der Liste auswählen …');
+    const hang=setTimeout(()=>{log('WARN','Geräteauswahl kommt nicht zurück');status('Auswahl kommt nicht zurück – Seite neu laden und nochmal versuchen.','err');connecting=false;},15000);
+    try{this.dev=await navigator.bluetooth.requestDevice(IOS?{filters:[{namePrefix:'Device'},{namePrefix:'DvB'}],optionalServices:KNOWN_UART.slice()}:S.bleAll?{acceptAllDevices:true,optionalServices:opt}:{filters:[{namePrefix:'Device_DvB'},{namePrefix:'DvB'},{namePrefix:'Device_'}],optionalServices:opt});}finally{clearTimeout(hang);}
+    log('INFO','Gewählt: '+(this.dev?.name||this.dev?.id||'?'));this.watch();
+    await this.attach();}
+  watch(){if(this._w)return;this._w=1;this.dev.addEventListener('gattserverdisconnected',()=>{log('WARN','Bluetooth-Verbindung vom Kopf/System getrennt');if(T===this)setConn(false);});}
+  /* zuletzt benutzten Kopf ohne Auswahlfenster wiederfinden (wo der Browser getDevices() kann) */
+  static async remembered(){try{if(!navigator.bluetooth?.getDevices)return null;const ds=await navigator.bluetooth.getDevices();
+    const d=ds.find(x=>S.bleId&&x.id===S.bleId)||ds.find(x=>/DvB/i.test(x.name||''));if(!d)return null;const t=new BleT();t.dev=d;t.watch();return t;}catch(e){log('WARN','getDevices: '+e.message);return null;}}
+  /* (Wieder-)Verbinden mit dem bereits gewählten Kopf – ohne erneute Geräteauswahl */
+  async attach(){const cs=(S.bleS||'').toLowerCase();
+    status('Verbinde mit '+(this.dev.name||'Gerät')+' …');log('INFO','GATT verbinden: '+(this.dev.name||'?'));
+    const srv=await this.dev.gatt.connect();log('INFO','GATT verbunden');
+    let services=await srv.getPrimaryServices();
+    if(cs)services.sort((a,b)=>(b.uuid===cs)-(a.uuid===cs));
+    let found=null;
+    for(const s of services){
+      const chars=await s.getCharacteristics().catch(()=>[]);
+      log('INFO',`Service ${s.uuid}: `+chars.map(c=>`${c.uuid} [${props(c)}]`).join(', '));
+      if(/^0000180[af]/.test(s.uuid))continue;
+      const w=S.bleW?chars.find(c=>c.uuid===S.bleW.toLowerCase()):chars.find(c=>c.properties.write||c.properties.writeWithoutResponse);
+      const n=S.bleN?chars.find(c=>c.uuid===S.bleN.toLowerCase()):chars.find(c=>c.properties.notify||c.properties.indicate);
+      if(w&&n&&!found)found={s,w,n};
+    }
+    if(!found)throw new Error('Kein Daten-Service gefunden. UUID mit nRF Connect ermitteln und unter Einstellungen → Verbindung → Erweitert eintragen.');
+    this.w=found.w;this.n=found.n;
+    await this.n.startNotifications();
+    this._h=this._h||(e=>{const v=e.target.value;this.onData(Uint8Array.from(new Uint8Array(v.buffer,v.byteOffset,v.byteLength)));});
+    if(this._hn!==this.n){this.n.addEventListener('characteristicvaluechanged',this._h);this._hn=this.n;}
+    S.bleId=this.dev.id;S.bleName=this.dev.name||'';saveS();
+    log('INFO',`Verwende Service ${found.s.uuid}, TX ${found.w.uuid}, RX ${found.n.uuid}`);
+  }
+  async write(u8){if(this.dev?.gatt&&this.dev.gatt.connected===false)throw new Error('Bluetooth-Verbindung unterbrochen');
+    for(let i=0;i<u8.length;i+=20){const c=u8.slice(i,i+20),w=this.w;
+    if(w.properties.writeWithoutResponse&&w.writeValueWithoutResponse)await w.writeValueWithoutResponse(c);
+    else if(w.writeValueWithResponse)await w.writeValueWithResponse(c);else await w.writeValue(c);}}
+  async setBaud(b){const z=Object.keys(BAUD).find(k=>BAUD[k]===b);if(z==null){log('WARN','Baudrate '+b+' vom Kopf nicht unterstützt');return;}await this.cmd(z);}
+  async close(){try{this.dev?.gatt.disconnect()}catch{}}
+  async info(link){const ask=async c=>{link.clear();try{await this.cmd(c);return (await link.wait(b=>{const i=b.indexOf(10);if(i<0)return null;const r=dec(b.slice(0,i)).trim();b.splice(0,i+1);return r;},800)).replace(/[^\x20-\x7e]/g,'');}catch{return '';}};
+    const fw=await ask('HV'),sn=await ask('HS'),acc=await ask('V');link.clear();const mv=parseInt((acc.match(/(\d+)\s*mV/)||[])[1]);return{fw,sn,mv};}
+}
+class Link{
+  constructor(t){this.t=t;this.buf=[];this.strip=true;this.lastRx=0;
+    t.onData=d=>{const a=this.strip?Array.from(d,b=>b&0x7f):Array.from(d);for(const b of a)this.buf.push(b);this.lastRx=Date.now();log('RX',a,!this.strip);};}
+  async send(arr){log('TX',arr);await this.t.write(new Uint8Array(arr));}
+  clear(){this.buf.length=0;}
+  async wait(fn,timeout=5000,idle=0,onTick){const start=Date.now();let lt=0;
+    for(;;){const r=fn(this.buf);if(r!=null)return r;const now=Date.now();
+      if(onTick&&now-lt>300){lt=now;try{onTick(this.buf)}catch(e){console.warn(e)}}
+      if(idle?now-Math.max(start,this.lastRx)>idle:now-start>timeout){const e=new Error('Zeitüberschreitung – keine vollständige Antwort vom Zähler');e.silent=this.lastRx<=start;e.waited=now-start;throw e;}
+      await sleep(15);}}
+}
+
+/* ---------- M-Bus-Bausteine (Telegramme für Monatswerte) ---------- */
+const mbShort=(c,a=0xfe)=>[0x10,c,a,(c+a)&0xff,0x16];
+const mbLong=(c,a,ci,data)=>{const body=[c,a,ci,...data];return [0x68,body.length,body.length,0x68,...body,body.reduce((s,x)=>(s+x)&0xff,0),0x16];};
+function mbFrames(b){const out=[];for(let i=0;i<b.length;i++){
+  if(b[i]===0xe5){out.push({ack:true});continue;}
+  if(b[i]===0x68&&b[i+3]===0x68&&b[i+1]===b[i+2]){const L=b[i+1];if(b.length<i+L+6)break;const body=b.slice(i+4,i+4+L);
+    const cs=body.reduce((s,x)=>(s+x)&0xff,0);if(cs===b[i+4+L]&&b[i+5+L]===0x16){out.push({c:body[0],a:body[1],ci:body[2],d:body.slice(3)});i+=L+5;}}}
+  return out;}
+
+/* ---------- Demo-Wärmezähler ---------- */
+class DemoT{
+  constructor(){this.onData=()=>{};this.fixedBaud=false;this.in=[];this.mon=0;}
+  async open(){log('INFO','Demo-Wärmezähler bereit');}
+  async setBaud(){} async close(){}
+  async write(u8){if(this.mbus(u8))return;for(const b of u8)this.in.push(b&0x7f);this.process();}
+  mbus(u8){const a=Array.from(u8);if(a.length&&a.every(x=>x===0x55))return true;const f=mbFrames(a.filter((x,i)=>!(x===0&&a.slice(0,i).every(y=>y===0))));
+    const sh=a.length===5&&a[0]===0x10&&a[4]===0x16;if(!sh&&!f.length)return false;
+    const L=recs=>{const d=[0x78,0x56,0x34,0x12,0xa7,0x32,0x04,0x04,0x01,0x00,0x00,0x00,...recs];return mbLong(0x08,0x00,0x72,d);};
+    const bcd=(n,b)=>{const s=String(Math.round(n)).padStart(b*2,'0');const o=[];for(let k=b-1;k>=0;k--)o.push(parseInt(s.substr(k*2,2),16));return o;};
+    const g=(dd,mm,yy)=>{const v=dd|(mm<<8)|((yy&7)<<5)|((yy>>3)<<12);return [v&0xff,v>>8];};
+    if(sh&&a[1]===0x40){this.emit([0xe5],60);return true;}
+    if(sh&&(a[1]===0x7b||a[1]===0x5b)){const m=this.mon;let recs;
+      if(!m)recs=[0x0c,0x06,...bcd(518943,4),0x0c,0x14,...bcd(1234567,4),0x0b,0x2d,...bcd(123,3),0x0a,0x5a,...bcd(712,2),0x0a,0x5e,...bcd(453,2)];
+      else{const n=new Date();const dt=new Date(n.getFullYear(),n.getMonth()-m,1);const sn=m+1;const dif=df=>sn<2?[df]:[df|((sn&1)<<6)|0x80,(sn>>1)&0x0f];
+        recs=[...dif(0x02),0x6c,...g(1,dt.getMonth()+1,dt.getFullYear()-2000),...dif(0x0c),0x06,...bcd(518943-m*4200,4),...dif(0x0c),0x14,...bcd(1234567-m*9100,4),...dif(0x1b),0x2d,...bcd(140-m,3)];}
+      this.emit(L(recs),80);return true;}
+    if(f.length&&f[0].ci===0x51){if(f[0].d[1]===0xa8)this.mon=f[0].d[2];else this.mon=0;this.emit([0xe5],60);return true;}
+    return true;}
+  emit(arr,delay=150){setTimeout(()=>{const u=new Uint8Array(arr);for(let i=0,k=0;i<u.length;i+=200,k++){const c=u.slice(i,i+200);setTimeout(()=>this.onData(c),k*8);}},delay);}
+  blk(text){const body=[...enc(text),ETX];return [STX,...body,bcc(body)];}
+  process(){const b=this.in;if(!b.length)return;
+    if(b[0]===0x2f){const s=dec(b);const e=s.indexOf('!\r\n');if(e<0)return;b.splice(0,e+3);this.emit(enc('/LUGCUH50\r\n'));this.emit(this.blk(this.heatData()),500);return this.process();}
+    b.shift();this.process();}
+  heatData(){const j=(v,d)=>(v+(Math.random()-.5)*d);const Q=j(.512,.02),TV=j(75.2,.4),TR=j(54.4,.4),P=1.163*Q*(TV-TR);const n=new Date();
+    return ['6.8(0399.772*MWh)6.26(17184.35*m3)9.21(00000000)','6.26*01(15790.20*m3)6.8*01(0368.441*MWh)','F(0)9.20(92741939)6.35(60*m)',
+      '6.6(0045.2*kW)6.6*01(0048.9*kW)6.33(001.951*m3ph)9.4(098.2*C&071.4*C)','6.31(0024310*h)6.32(0000000*h)9.22(R)9.6(000&92741939&0&000&92741939&0)',
+      '9.7(20000)6.32*01(0000000*h)6.36(01-01&00:00)6.33*01(001.889*m3ph)','9.4*01(097.5*C&069.9*C)',
+      `6.36*02(01&00:00)9.36(${n.getFullYear()}-${pad(n.getMonth()+1)}-${pad(n.getDate())}&${pad(n.getHours())}:${pad(n.getMinutes())}:00)9.24(3.5*m3ph)`,
+      `6.4(${P.toFixed(1)}*kW)6.27(${Q.toFixed(3)}*m3ph)6.29(${TV.toFixed(1)}*C)6.28(${TR.toFixed(1)}*C)6.30(${(TV-TR).toFixed(1)}*K)`,
+      '9.1(0&1&0&0010&CECV&CECV&1&5.16&5.16&F&081008&040404&08&0)9.31(0018230*h)','!',''].join('\r\n');}
+}
+
+/* ---------- Auswertung der Zähler-Antwort ---------- */
+const norm=k=>k.trim().replace(/^\d+-\d+:/,'').replace(/\*255$/,'').replace(/&(\d+)$/,'*$1');
+const splitVU=s=>{const i=(s||'').indexOf('*');return i<0?[s||'',''] :[s.slice(0,i),s.slice(i+1)];};
+const cutLines=t=>t.slice(0,t.lastIndexOf('\n')+1);
+function parseReadout(text){const out=[];
+  for(let line of text.split(/\r?\n/)){line=line.trim();if(!line||line==='!'||line[0]==='/')continue;
+    for(const m of line.matchAll(/([^()\s]+)((?:\([^)]*\))+)/g)){
+      const g=[...m[2].matchAll(/\(([^)]*)\)/g)].map(x=>x[1]);const [v,u]=g[0].includes('&')?[g[0],'']:splitVU(g[0]);
+      out.push({obis:m[1].trim(),key:norm(m[1]),value:v,unit:u,raw:g[0]});}}
+  return out;}
+const HEAT={'6.8':'Wärmeenergie','6.26':'Volumen','6.4':'Leistung (aktuell)','6.27':'Durchfluss (aktuell)','6.29':'Vorlauftemperatur','6.28':'Rücklauftemperatur','6.30':'Temperaturdifferenz',
+  '9.21':'Eigentumsnummer','9.20':'Gerätenummer','F':'Fehlercode','6.35':'Messperiode Maxima','6.6':'Maximalleistung','6.33':'Maximaler Durchfluss','9.4':'Max. Vorlauf- / Rücklauftemperatur',
+  '6.31':'Betriebsstunden','6.32':'Fehlerstunden','6.36':'Stichtag','9.36':'Datum / Uhrzeit','9.24':'Nenndurchfluss qp','9.1':'Einstellungen / Firmware','9.31':'Durchflussstunden','9.22':'Parameter','0.0':'Adresse','9.6':'Geräteinfo','9.7':'Parameter'};
+function describe(key){const [b,f]=key.split('*');const s=HEAT[b]||HEAT[b.split('.').slice(0,2).join('.')]||'';return s+(f?(f==='01'?' (Vorjahr / Stichtag)':` (Vorwert ${+f})`):'');}
+
+/* ---------- Zustand ---------- */
+const ST={ident:'',vals:new Map(),raw:'',t:0};
+let T=null,LINK=null,busy=false,connecting=false,stopReq=false,HEAD=null;
+const MON={rows:new Map(),cols:[],cur:[],info:''};
+
+/* Wärmezähler-Werte → Kennzahlen, Prüfungen, Stichtag */
+function heatModel(vals){
+  const e=k=>vals.get(k),g=k=>{const x=e(k);return x?parseFloat(String(x.value).replace(',','.')):NaN;};
+  const toMWh=(v,u)=>/GJ/i.test(u)?v/3.6:/kWh/i.test(u)?v/1000:v;
+  const E=g('6.8'),Eu=e('6.8')?.unit||'MWh',V=g('6.26'),P=g('6.4'),Q=g('6.27'),TV=g('6.29'),TR=g('6.28');let DT=g('6.30');
+  if(!isFinite(DT)&&isFinite(TV)&&isFinite(TR))DT=TV-TR;
+  const mx=(e('9.4')?.raw||'').split('&').map(parseFloat);
+  const kpi=[['Wärmeenergie',E,Eu,3],['Volumen',V,'m³',2],['Leistung',P,'kW',1],['Durchfluss',Q,'m³/h',3],['Vorlauf',TV,'°C',1],['Rücklauf',TR,'°C',1],['Spreizung',DT,'K',1],
+    ['Max. Leistung',g('6.6'),'kW',1],['Max. Durchfluss',g('6.33'),'m³/h',3],['Max. Vorlauf',mx[0],'°C',1],['Max. Rücklauf',mx[1],'°C',1],['Betriebsstunden',g('6.31'),'h',0],['Fehlerstunden',g('6.32'),'h',0]].filter(x=>isFinite(x[1]));
+  const E1=g('6.8*01'),V1=g('6.26*01'),E1u=e('6.8*01')?.unit||Eu;
+  const since=(isFinite(E)&&isFinite(E1)&&E1u===Eu)?{E:E-E1,Eu,V:(isFinite(V)&&isFinite(V1))?V-V1:NaN}:null;
+  const c=[],ok=t=>c.push(['ok',t]),wa=t=>c.push(['warn',t]),inf=t=>c.push(['inf',t]);
+  const F=e('F')?.value;if(F!==undefined)(+F===0||F==='')?ok('Kein Fehlercode'):wa(`Fehlercode F = ${F}`);
+  const fh=g('6.32');if(isFinite(fh))fh>0?wa(`${fmtN(fh,0)} Fehlerstunden`):ok('Keine Fehlerstunden');
+  if(isFinite(TV)&&isFinite(TR)){if(TR>TV)wa('Rücklauf wärmer als Vorlauf – Fühler vertauscht oder Einbauort falsch?');else if(DT<3&&isFinite(Q)&&Q>0)inf(`Geringe Spreizung (${fmtN(DT,1)} K)`);}
+  if(isFinite(P)&&isFinite(Q)&&isFinite(DT)&&Q>0){const pc=1.163*Q*DT;const d=Math.abs(pc-P)/Math.max(P,.1);d>.1?wa(`Leistung passt nicht zu Durchfluss × Spreizung (${fmtN(pc,1)} kW berechnet)`):ok(`Leistung plausibel zu Durchfluss × Spreizung (${fmtN(pc,1)} kW)`);}
+  if(isFinite(E)&&isFinite(V)&&V>0){const kwhm3=toMWh(E,Eu)*1000/V;inf(`Seit Inbetriebnahme ${fmtN(kwhm3,1)} kWh/m³ → mittlere Spreizung ca. ${fmtN(kwhm3/1.163,1)} K`);}
+  const qp=g('9.24'),qm=g('6.33');if(isFinite(qp)&&isFinite(qm)&&qm>qp*1.2)wa(`Max. Durchfluss ${fmtN(qm,2)} m³/h über Nenndurchfluss qp ${fmtN(qp,1)} m³/h`);
+  const prev=[...vals.values()].filter(x=>/\*0\d$/.test(x.key));
+  const dev=e('9.20')?.value||'',own=e('9.21')?.value||'';
+  const dt=e('9.36')?.raw||'';
+  return{kpi,since,checks:c,prev,E,Eu,V,dev,own,dt};}
+const unitStr=x=>x.unit||'';
+function valRow(x){const v=x.raw&&x.raw.includes('&')?x.raw.replace(/&/g,' · '):x.value;return `<div class="kv"><div>${esc(describe(x.key)||x.obis)}<small class="mono">${esc(x.obis)}</small></div><div>${esc(v)} ${esc(unitStr(x))}</div></div>`;}
+function renderHeat(){
+  const has=ST.vals.size>0;
+  $('#cEmpty').hidden=has;$('#cKpi').hidden=$('#cChecks').hidden=$('#cAll').hidden=!has;
+  $('#stCsv').disabled=$('#stPdf').disabled=!has;$('#btnSave').disabled=!has;
+  if(!has){$('#cSince').hidden=$('#cPrev').hidden=true;return;}
+  const m=heatModel(ST.vals);
+  $('#heatTitle').textContent='Wärmezähler '+(m.dev||'');
+  $('#heatTime').textContent=ST.t?fmtDT(new Date(ST.t)):'';
+  $('#kpi').innerHTML=m.kpi.map((x,i)=>`<div class="${i===0?'big':''}"><span>${esc(x[0])}</span><b>${fmtN(x[1],x[3])} ${esc(x[2])}</b></div>`).join('');
+  $('#cSince').hidden=!m.since;
+  if(m.since){$('#since').innerHTML=`<div><span>Wärmeenergie</span><b>${fmtN(m.since.E,3)} ${esc(m.since.Eu)}</b></div>`+(isFinite(m.since.V)?`<div><span>Volumen</span><b>${fmtN(m.since.V,2)} m³</b></div>`:'');
+    $('#sinceNote').textContent='Aktueller Zählerstand minus Vorjahres-/Stichtagswert des Zählers.';}
+  $('#checks').innerHTML=m.checks.map(([c,t])=>`<li class="${c}">${icon(c==='ok'?'ok':c==='warn'?'warn':'info')}<span>${esc(t)}</span></li>`).join('');
+  $('#cChecks').hidden=!m.checks.length;
+  $('#cPrev').hidden=!m.prev.length;$('#prev').innerHTML=m.prev.map(valRow).join('');
+  $('#nVals').textContent=ST.vals.size;$('#allVals').innerHTML=[...ST.vals.values()].map(valRow).join('');}
+function setVals(list,replace){if(replace)ST.vals.clear();for(const e of list)ST.vals.set(e.key,e);renderHeat();}
+
+/* ---------- Verbindung ---------- */
+const TNAME={ble:'Bluetooth',serial:'COM-Port',demo:'Demo'};
+function battPct(mv){const B=[[4200,100],[4150,95],[4110,90],[4080,85],[4020,80],[3980,75],[3950,70],[3910,65],[3870,60],[3850,55],[3840,50],[3820,45],[3800,40],[3790,35],[3770,30],[3750,25],[3730,20],[3710,15],[3690,10],[3610,5],[3270,0]];
+  if(!(mv>0))return NaN;if(mv>=B[0][0])return 100;if(mv<=B[B.length-1][0])return 0;
+  for(let i=1;i<B.length;i++)if(mv>=B[i][0]){const [v1,p1]=B[i-1],[v0,p0]=B[i];return Math.round(p0+(p1-p0)*(mv-v0)/(v1-v0));}return NaN;}
+function setConn(on){const bp=on&&HEAD?.mv&&S.transport==='ble'?battPct(HEAD.mv):NaN;const p=$('#connPill');
+  p.textContent=on?'verbunden · '+(TNAME[S.transport]||'')+(isFinite(bp)?` · Akku ${bp} %`:''):'getrennt';p.classList.toggle('on',!!on);
+  p.title=(isFinite(bp)?`Akku des Lesekopfs: ${bp} % (${fmtN(HEAD.mv/1000,2)} V, geschätzt)\n`:'')+'Tippen: verbinden / trennen · lange drücken oder doppelt tippen: anderen Kopf wählen';
+  $('#btnDisconnect').disabled=!on;if(!on){T=null;LINK=null;}}
+async function connect(){
+  const kind=S.transport;
+  if(connecting){status('Verbindung wird gerade aufgebaut – bitte warten …');return false;}
+  connecting=true;
+  if(T&&!LINK){T=null;}
+  try{
+    if(kind==='ble'&&window._lastBle?.dev){T=window._lastBle;try{LINK=new Link(T);await T.attach();}catch(e){log('WARN','Wiederverbinden fehlgeschlagen: '+e.message);T=null;window._lastBle=null;throw new Error('Gespeicherter Kopf nicht erreichbar – Kopf schütteln und nochmal tippen (dann kommt die Geräteauswahl).');}}
+    if(!T)T=kind==='ble'?new BleT():kind==='serial'?(window._serialT||(window._serialT=new SerialT())):new DemoT();
+    if(!T.dev||kind!=='ble'){LINK=new Link(T);
+      if(kind==='serial')await T.open({baudRate:300,dataBits:7,parity:'even',stopBits:2});else await T.open();}
+    if(kind==='ble')window._lastBle=T;
+    setConn(true);
+    if(T instanceof BleT){const inf=await T.info(LINK);HEAD=inf;if(inf.fw||inf.mv){log('INFO',`Kopf ${inf.sn} · FW ${inf.fw} · Akku ${inf.mv} mV`);setConn(true);
+      if(inf.mv&&battPct(inf.mv)<=15)status(`Akku des Lesekopfs schwach (${battPct(inf.mv)} %) – bald laden.`,'warn');}}
+    $('#bleInfo').textContent=S.bleName?'Gespeicherter Kopf: '+S.bleName:'';
+    log('INFO','Verbindung bereit');return true;
+  }catch(e){log('ERR',e.name+': '+e.message);status(e.name==='NotFoundError'?'Kein Gerät ausgewählt.':e.message,'err');try{await T?.close()}catch{}setConn(false);return false;}
+  finally{connecting=false;}}
+async function connToggle(){
+  if(connecting)return;
+  if(busy){status('Gerade läuft eine Auslesung – erst abwarten, dann trennen.','warn');return;}
+  if(T){try{await T.close()}catch{}setConn(false);status('Getrennt'+(S.transport==='ble'&&window._lastBle?.dev?' – Antippen verbindet wieder mit demselben Kopf.':'.'));return;}
+  await connect();}
+async function connPick(){
+  if(connecting)return;
+  if(busy){status('Gerade läuft eine Auslesung – erst abwarten.','warn');return;}
+  try{await T?.close()}catch{}setConn(false);
+  const prev=window._lastBle;window._lastBle=null;
+  status('Geräteauswahl …');const ok=await connect();
+  if(!ok&&!window._lastBle)window._lastBle=prev;}
+$('#btnDisconnect').onclick=()=>connToggle();
+$('#btnBleForget').onclick=async()=>{try{await T?.close()}catch{}window._lastBle=null;S.bleId='';S.bleName='';saveS();setConn(false);$('#bleInfo').textContent='';status('Kopf vergessen – beim nächsten Auslesen neu auswählen.');};
+/* Verbindungsanzeige: Tippen = verbinden/trennen, lange drücken oder doppelt tippen = anderen Kopf wählen */
+(function(){let tm=null,lp=false,one=null;const SEL='#connPill';
+  const clr=()=>{clearTimeout(tm);tm=null;};
+  document.addEventListener('pointerdown',e=>{const el=e.target.closest&&e.target.closest(SEL);if(!el||e.button>0)return;lp=false;clr();
+    tm=setTimeout(()=>{tm=null;lp=true;try{navigator.vibrate&&navigator.vibrate(30)}catch{}connPick();},650);},true);
+  ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,clr,true));
+  document.addEventListener('pointermove',e=>{if(tm&&!(e.target.closest&&e.target.closest(SEL)))clr();},true);
+  document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest(SEL))e.preventDefault();},true);
+  document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest(SEL);if(!el)return;e.stopPropagation();
+    if(lp){lp=false;return;}
+    if(one){clearTimeout(one);one=null;connPick();return;}
+    one=setTimeout(()=>{one=null;connToggle();},300);},true);
+  document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches(SEL)){e.preventDefault();connToggle();}});})();
+
+const errMsg=e=>(!LINK||/null is not an object|Cannot read prop|undefined is not an object/.test(e?.message||''))?'Bluetooth-Verbindung unterbrochen – Kopf schütteln und erneut tippen (Details: Einstellungen → Kommunikation)':e.message;
+let lastOp=null;
+function setBusy(b){busy=b;$$('.st').forEach(x=>{x.disabled=b&&x!==lastOp;x.classList.toggle('act',!!b&&x===lastOp);});if(!b)renderHeat();
+  $('#btnMon').disabled=b;}
+function mark(el,cls){if(!el)return;el.classList.remove('done','bad');if(cls)el.classList.add(cls);
+  const bd=el.querySelector('.badge');if(bd)bd.remove();if(cls==='bad'){const s=document.createElement('span');s.className='badge';s.textContent='!';el.querySelector('.ring').appendChild(s);}}
+async function run(label,fn,btn){if(busy)return;
+  if(!LINK){const ok=await connect();
+    if(!ok){if(connecting)return;
+      if(window._lastBle&&S.transport==='ble'){log('WARN','Verbindung direkt nach dem Aufbau verloren – zweiter Versuch');status('Verbindung abgebrochen – neuer Versuch …','warn');await sleep(800);
+        if(!(await connect())){status('Bluetooth-Verbindung bricht sofort wieder ab. Kopf schütteln und erneut tippen. Details unter Einstellungen → Kommunikation.','err');mark(btn,'bad');return;}}
+      else{if(!/Kein Gerät|nicht erreichbar/.test($('#status').textContent))status('Keine Verbindung – bitte erneut tippen.','err');mark(btn,'bad');return;}}}
+  lastOp=btn;mark(btn,null);setBusy(true);stopReq=false;status(label+' – warte auf Zähler …');prog('ind');const t0=Date.now();
+  try{const msg=await fn()||label+' fertig';const w=msg.startsWith('⚠');status(msg+` (${Math.round((Date.now()-t0)/1000)} s)`,w?'warn':'ok');mark(btn,w?'bad':'done');}
+  catch(e){log('ERR',e.message);status(label+': '+errMsg(e),'err');mark(btn,'bad');}
+  finally{setBusy(false);prog(null);lastOp=null;if(LINK)LINK.strip=true;}}
+
+/* ---------- Wärmezähler lesen (UH50/T550) ----------
+   Der Zähler schläft: Wecksignal (Nullbytes) + /?! bei 300 Baud 7E2. Nach der Kennung (z. B. /LUGCUH50) sendet er selbstständig
+   schneller (Baudrate = 5. Zeichen der Kennung). Welche Geschwindigkeit der Kopf dafür braucht, ist je Gerät unklar – daher
+   Suchlauf über mehrere Einstellungen. */
+const HEAT_ID=/^\/LUG|UH50|UH40|UH30|T550|T330/i;
+async function opHeat(){const t=LINK.t,ser=t instanceof SerialT,ble=t instanceof BleT;ST.vals.clear();renderHeat();showTab(0);
+  const looksOk=txt=>(txt.match(/\d+(\.\d+)+(\*\d+)?\([^)]*\)/g)||[]).length>=3;
+  const wake=async()=>{if(ser)await t.setBaud(300,{dataBits:7,parity:'even',stopBits:2});
+    if(ble)await t.prep();await sleep(t instanceof DemoT?0:Math.max(0,+S.wakeMs||0));LINK.clear();
+    const n=Math.max(5,Math.min(400,+S.wakeN||40));log('INFO',`Wecksignal: ${n} Nullbytes + /?!`);
+    await LINK.send([...new Array(n).fill(0),...enc('/?!\r\n')]);
+    return LINK.wait(b=>{const i=b.indexOf(0x2f);if(i<0)return null;const r=b.slice(i);
+      const cr=r.indexOf(13);if(cr>0)return dec(r.slice(0,cr));
+      if(r.length>=9&&/^\/[A-Za-z]{3}/.test(dec(r.slice(0,4))))return dec(r.slice(0,9));return null;},6000);};
+  /* Baudrate aus der Kennung: 5. Zeichen, IEC-Modus B (A..I) bzw. Modus C (0..9) – z. B. /LUGFUH50 → F = 19200 */
+  const MB={A:600,B:1200,C:2400,D:4800,E:9600,F:19200,G:38400,H:57600,I:115200};
+  const fromId=id=>{const z=(id||'')[4];const b=MB[z]||BAUD[z];if(!b)return null;return ser?b:Object.keys(BAUD).find(k=>BAUD[k]===b)||null;};
+  const tried=new Set();
+  const tryOnce=async c0=>{
+    if(c0!=='id'&&tried.has(String(c0)))return 'skip';
+    const id=await wake();
+    if(!HEAT_ID.test(id))log('WARN','Kennung '+id+' sieht nicht nach einem Wärmezähler aus – ich versuche es trotzdem');
+    let c=c0==='id'?fromId(id):c0;if(!c||tried.has(String(c)))return 'skip';tried.add(String(c));
+    if(ser)await t.setBaud(c,{dataBits:7,parity:'even',stopBits:2});else if(ble)await t.cmd(c);
+    LINK.clear();log('INFO',`Kennung ${id} → Kopf ${ser?c:BAUD[c]} Baud`);
+    let f=null;
+    try{f=await LINK.wait(b=>{const s=b.indexOf(STX);if(s<0)return null;const e=b.indexOf(ETX,s);if(e<0||b.length<e+2)return null;
+        const all=b.slice(s,e+2);b.splice(0,e+2);return{body:dec(all.slice(1,-2)),ok:bcc(all.slice(1,-1))===all[all.length-1]};},0,2500,
+      b=>{const s=b.indexOf(STX);const txt=dec(s>=0?b.slice(s+1):b);if(looksOk(txt)){setVals(parseReadout(cutLines(txt)),true);status(`Wärmezähler … ${ST.vals.size} Werte`);}});}catch(e){}
+    const txt=f?f.body:dec(LINK.buf.splice(0));
+    if(ser)await t.setBaud(300,{dataBits:7,parity:'even',stopBits:1});else if(ble)await t.cmd('0');
+    if(!looksOk(txt))return null;
+    return{id,baud:ser?c:BAUD[c],body:f?f.body:txt.replace(/^[\s\S]*?(?=\d+\.\d+\()/,''),ok:!!f?.ok};};
+  const base=ser?[19200,2400,9600,1200,4800]:['6','3','5','2','4'];
+  const cands=['id',...base];
+  let r=null,n=0;
+  for(let i=0;i<cands.length&&!r;i++){const c=cands[i];
+    status(`Wärmezähler: Versuch ${n+1}${c==='id'?' (Baudrate laut Kennung)':` mit ${ser?c:BAUD[c]} Baud`} …`);prog(Math.min(95,(i+.5)/cands.length*100));
+    let res;try{res=await tryOnce(c);}catch(e){log('WARN','Versuch: '+e.message);res=null;}
+    if(res==='skip')continue;n++;
+    if(res){r=res;log('INFO',`Wärmezähler lesbar (${r.baud} Baud)`);}
+    else{log('WARN','keine lesbaren Daten bei diesem Versuch');ST.vals.clear();renderHeat();if(i<cands.length-1)await sleep(t instanceof DemoT?0:3000);}}
+  if(!r)throw new Error('Keine lesbaren Daten bei allen getesteten Geschwindigkeiten. Zähler aufgeweckt? Kopf fest aufsetzen und Protokoll (Einstellungen → Kommunikation) schicken.');
+  if(!r.ok)log('WARN','Prüfsumme falsch oder Block unvollständig');
+  ST.ident=r.id;ST.raw=r.body;ST.t=Date.now();setVals(parseReadout(r.body),true);autoSave();
+  return (r.ok?'':'⚠ Prüfsumme falsch – ')+`Fertig: ${ST.vals.size} Werte`;}
+
+/* ---------- Monatswerte über M-Bus auf der Optik ---------- */
+const MB_VIF=[[0x00,0x07,'Energie','kWh',n=>10**(n-6)],[0x08,0x0f,'Energie','GJ',n=>10**(n-9)],[0x10,0x17,'Volumen','m³',n=>10**(n-6)],
+  [0x18,0x1f,'Masse','t',n=>10**(n-6)],[0x20,0x23,'Einschaltdauer','',n=>1],[0x24,0x27,'Betriebsdauer','',n=>1],
+  [0x28,0x2f,'Leistung','kW',n=>10**(n-6)],[0x30,0x37,'Leistung','GJ/h',n=>10**(n-9)],[0x38,0x3f,'Durchfluss','m³/h',n=>10**(n-6)],
+  [0x40,0x47,'Durchfluss','m³/min',n=>10**(n-7)],[0x48,0x4f,'Durchfluss','m³/s',n=>10**(n-9)],[0x50,0x57,'Massestrom','kg/h',n=>10**(n-3)],
+  [0x58,0x5b,'Vorlauf','°C',n=>10**(n-3)],[0x5c,0x5f,'Rücklauf','°C',n=>10**(n-3)],[0x60,0x63,'Spreizung','K',n=>10**(n-3)],
+  [0x64,0x67,'Außentemp.','°C',n=>10**(n-3)],[0x6c,0x6c,'Datum','',n=>1],[0x6d,0x6d,'Zeitpunkt','',n=>1],[0x74,0x77,'Mittelungsdauer','',n=>1],
+  [0x78,0x78,'Fabriknummer','',n=>1],[0x79,0x79,'Erweiterte ID','',n=>1],[0x7a,0x7a,'Busadresse','',n=>1]];
+const MB_TU=['s','min','h','d'];
+const MB_LEN={0:0,1:1,2:2,3:3,4:4,5:4,6:6,7:8,9:1,10:2,11:3,12:4,14:6};
+const mbDate=(v,typ)=>{if(typ==='G'){const d=v&0x1f,m=(v>>8)&0x0f,y=((v>>5)&7)|((v>>9)&0x78);return `${pad(d)}.${pad(m)}.${2000+y}`;}
+  const mi=v&0x3f,h=(v>>8)&0x1f,d=(v>>16)&0x1f,m=(v>>24)&0x0f,y=((v>>21)&7)|((v>>25)&0x78);return `${pad(d)}.${pad(m)}.${2000+y} ${pad(h)}:${pad(mi)}`;};
+function mbParse(d){const recs=[];if(d.length<12)return{recs,more:false};
+  const id=Array.from(d.slice(0,4)).reverse().map(x=>pad(x.toString(16),2)).join('');const man=d[4]|(d[5]<<8);
+  const manS=String.fromCharCode(((man>>10)&31)+64,((man>>5)&31)+64,(man&31)+64);let i=12,more=false;
+  while(i<d.length){const dif=d[i++];if(dif===0x2f)continue;if(dif===0x0f||dif===0x1f){more=dif===0x1f;break;}
+    let st=(dif>>6)&1,tar=0,sub=0,n=0,e=dif;while(e&0x80&&i<d.length){e=d[i++];st|=(e&0x0f)<<(1+4*n);tar|=((e>>4)&3)<<(2*n);sub|=((e>>6)&1)<<n;n++;}
+    let vif=d[i++];const vifes=[];let x=vif;while(x&0x80&&i<d.length){x=d[i++];vifes.push(x);}
+    if((vif&0x7f)===0x7c){const l=d[i++];i+=l;}
+    const df=dif&0x0f;let len=MB_LEN[df];if(df===13)len=d[i++];if(len==null)break;const raw=d.slice(i,i+len);i+=len;
+    let num=null;
+    if([9,10,11,12,14].includes(df)){let s='';for(let k=raw.length-1;k>=0;k--)s+=pad(raw[k].toString(16),2);const neg=/^f/i.test(s);num=parseInt(neg?s.slice(1):s,10)*(neg?-1:1);}
+    else if(df===5)num=new DataView(Uint8Array.from(raw).buffer).getFloat32(0,true);
+    else if(len&&len<=6){num=0;for(let k=raw.length-1;k>=0;k--)num=num*256+raw[k];if(raw[raw.length-1]&0x80&&len<=4)num-=2**(8*len);}
+    const fn=['','max ','min ','Fehler '][(dif>>4)&3];const v7=vif&0x7f;
+    let label='VIF '+pad(vif.toString(16),2)+(vifes.length?'/'+vifes.map(z=>pad(z.toString(16),2)).join('/'):''),unit='',val=num;
+    if(vif===0xfd||vif===0xfb||v7===0x7f){/* Erweiterungs-/Herstellercodes: roh */}
+    else{const t=MB_VIF.find(r=>v7>=r[0]&&v7<=r[1]);if(t){label=t[2];unit=t[3];
+      if(v7===0x6c)val=mbDate(num,'G');else if(v7===0x6d&&len===4)val=mbDate(num,'F');
+      else if(v7>=0x20&&v7<=0x27)unit=MB_TU[v7&3];
+      else if(num!=null&&v7<0x78)val=+(num*t[4](v7&7)).toPrecision(12);}}
+    recs.push({st,tar,sub,label:fn+label+(tar?` T${tar}`:''),unit,val});}
+  return{id,man:manS,recs,more};}
+function monAdd(recs){for(const r of recs){if(r.st<2)continue;const m=r.st-1;if(!MON.rows.has(m))MON.rows.set(m,new Map());
+  const k=r.label+(r.unit?` [${r.unit}]`:'');MON.rows.get(m).set(k,r.val);if(!MON.cols.includes(k))MON.cols.push(k);}}
+function monCols(){return MON.cols.slice().sort((a,b)=>(/^Datum/.test(b)-/^Datum/.test(a)));}
+function renderMon(){const ms=[...MON.rows.keys()].sort((a,b)=>a-b);$('#btnCsvMon').disabled=!ms.length;$('#monInfo').textContent=MON.info;
+  const cols=monCols(),dat=cols.find(c=>/^Datum/.test(c));
+  $('#monList').innerHTML=ms.map(m=>{const r=MON.rows.get(m);return `<div class="card"><div class="row between"><b>Monat −${m}</b><span class="mut">${esc(dat&&r.get(dat)!=null?r.get(dat):'')}</span></div><div class="kv2">`+
+    cols.filter(c=>c!==dat).map(c=>{const v=r.get(c);return v==null?'':`<div><span>${esc(c)}</span><b>${esc(fmtV(v))}</b></div>`;}).join('')+'</div></div>';}).join('');}
+async function mbTxn(frame,timeout,wantLong){LINK.clear();log('TX',frame,true);await LINK.t.write(new Uint8Array(frame));
+  try{return await LINK.wait(b=>{const f=mbFrames(b);if(!f.length)return null;if(wantLong&&!f.some(x=>!x.ack))return null;return f;},timeout);}catch{return null;}}
+async function mbWake(baud,pre){const t=LINK.t,ble=t instanceof BleT,ser=t instanceof SerialT;
+  if(ble){for(const c of [Object.keys(BAUD).find(k=>BAUD[k]===baud),'D','E','A'])await t.cmd(c);}
+  else if(ser)await t.setBaud(baud,{dataBits:8,parity:'even',stopBits:1});
+  LINK.strip=false;await sleep(ble?150:300);LINK.clear();
+  const cnt=pre===0x55?Math.round(baud/11*2.2):240;log('TX',`Weckfolge ${cnt}× ${pad(pre.toString(16),2)}h (${baud} Baud 8E1)`);
+  const arr=new Array(cnt).fill(pre);
+  if(ble){const bps=baud/11;for(let i=0;i<arr.length;i+=20){await t.write(new Uint8Array(arr.slice(i,i+20)));await sleep(Math.max(5,20/bps*1000-15));}}
+  else await t.write(new Uint8Array(arr));}
+async function mbEnd(){const t=LINK?.t;if(t instanceof BleT){for(const c of ['0','C','E','A'])await t.cmd(c);}else if(t instanceof SerialT)await t.setBaud(300,{dataBits:7,parity:'even',stopBits:1});if(LINK)LINK.strip=true;}
+async function opMonths(){const N=Math.max(1,Math.min(60,+S.monN||24));showTab(1);
+  MON.rows=new Map();MON.cols=[];MON.info='';renderMon();
+  const tries=[{baud:2400,pre:0x55,first:'nke'},{baud:2400,pre:0x00,first:'req'},{baud:300,pre:0x55,first:'nke'}];
+  let fcb=1,cur=null,ok=null;
+  const req=async()=>{const c=fcb?0x7b:0x5b;fcb^=1;const f=await mbTxn(mbShort(c),3000,true);return f?.find(x=>!x.ack)||null;};
+  try{
+    for(const [k,tr] of tries.entries()){status(`Monatswerte: M-Bus-Versuch ${k+1}/${tries.length} (${tr.baud} Baud) …`);prog((k+.5)/tries.length*30);
+      if(k)await mbEnd(),await sleep(T instanceof DemoT?0:3000);
+      await mbWake(tr.baud,tr.pre);fcb=1;
+      if(tr.first==='nke'){const a=await mbTxn(mbShort(0x40),1500,false);if(!a){log('WARN','Kein E5 auf SND_NKE');continue;}log('INFO','Zähler antwortet auf M-Bus (E5)');}
+      cur=await req();if(!cur){log('WARN','Keine Antwort auf REQ_UD2');if(tr.first==='nke'){ok=tr;break;}continue;}
+      ok=tr;break;}
+    if(!ok)throw new Error('Zähler antwortet nicht auf M-Bus über die Optik – Monatswerte so nicht lesbar. Bitte Protokoll schicken.');
+    log('INFO',`M-Bus ok (${ok.baud} Baud)`);
+    if(cur){let p=mbParse(cur.d);MON.cur=p.recs;monAdd(p.recs);log('INFO',`M-Bus ${p.man} ${p.id}: ${p.recs.length} Werte${p.more?' (weitere Telegramme)':''}`);
+      for(let n=0;p.more&&n<20;n++){const f=await req();if(!f)break;p=mbParse(f.d);monAdd(p.recs);}renderMon();}
+    let fail=0;
+    for(let m=1;m<=N;m++){if(stopReq)break;status(`Monatswerte: Monat −${m} von ${N} …`);prog(30+m/N*70);
+      const c=fcb?0x73:0x53;fcb^=1;const a=await mbTxn(mbLong(c,0xfe,0x51,[0x0f,0xa8,m]),1500,false);
+      if(!a){log('WARN',`Kein E5 auf Monatsanforderung ${m}`);if(++fail>=2)break;continue;}
+      const f=await req();if(!f){if(++fail>=2)break;continue;}
+      const p=mbParse(f.d);monAdd(p.recs);fail=0;renderMon();}
+    try{await mbTxn(mbLong(fcb?0x73:0x53,0xfe,0x51,[0x0f,0xaf]),800,false);}catch{}
+    MON.info=`M-Bus über Optik (${ok.baud} Baud) · ${MON.rows.size} Monate`;renderMon();attachMon();
+    if(!MON.rows.size)return '⚠ Zähler spricht M-Bus, liefert aber keine Monatswerte – Protokoll bitte schicken';
+    return `Fertig: ${MON.rows.size} Monatswerte`;}
+  finally{try{await mbEnd()}catch{}}}
+
+/* ---------- Verlauf ---------- */
+const HKEY='fernwaermezaehler.hist';
+const hist=()=>{try{return JSON.parse(localStorage.getItem(HKEY))||[]}catch{return[]}};
+const saveHist=h=>{try{localStorage.setItem(HKEY,JSON.stringify(h))}catch(e){status('Speichern nicht möglich: '+e.message,'warn')}};
+const vm=e=>new Map((e.vals||[]).map(v=>[v.key,v]));
+const monSnap=()=>MON.rows.size?{cols:MON.cols.slice(),rows:[...MON.rows.entries()].map(([m,r])=>[m,[...r.entries()]])}:null;
+function snapshot(){return{t:ST.t||Date.now(),ident:ST.ident,vals:[...ST.vals.values()].map(v=>({key:v.key,obis:v.obis,value:v.value,unit:v.unit,raw:v.raw})),mon:monSnap()};}
+function autoSave(){if(!S.auto||!ST.vals.size)return;const h=hist();h.unshift(snapshot());while(h.length>100)h.pop();saveHist(h);renderHist();}
+function attachMon(){if(!S.auto||!MON.rows.size)return;const h=hist();if(!h.length||Date.now()-h[0].t>6*3600e3)return;h[0].mon=monSnap();saveHist(h);renderHist();}
+const sameMeter=(a,b)=>(heatModel(vm(a)).dev||'')===(heatModel(vm(b)).dev||'');
+function renderHist(){
+  const h=hist();$('#btnCsvHist').disabled=!h.length;
+  $('#histList').innerHTML=h.length?h.map((e,i)=>{const m=heatModel(vm(e));const pi=h.findIndex((x,j)=>j>i&&sameMeter(x,e));let d='';
+    if(pi>=0){const p=heatModel(vm(h[pi]));if(p.Eu===m.Eu&&isFinite(m.E)&&isFinite(p.E)){const days=(e.t-h[pi].t)/864e5;
+      d=`+${fmtN(m.E-p.E,3)} ${m.Eu}`+(isFinite(m.V)&&isFinite(p.V)?` · +${fmtN(m.V-p.V,2)} m³`:'')+` in ${fmtN(days,days<10?1:0)} Tagen seit ${fmtDT(new Date(h[pi].t)).slice(0,10)}`;}}
+    return `<button class="hrow" data-i="${i}"><div class="row between"><b>${esc(fmtDT(new Date(e.t)))}</b><span class="mut">${esc(m.dev||'')}</span></div>`+
+      `<div>${isFinite(m.E)?fmtN(m.E,3)+' '+esc(m.Eu):''}${isFinite(m.V)?' · '+fmtN(m.V,2)+' m³':''}${e.mon?' · mit Monatswerten':''}</div>${d?`<div class="delta">${esc(d)}</div>`:''}</button>`;}).join(''):'<div class="card mut">Noch keine Ablesung gespeichert.</div>';
+  $$('#histList .hrow').forEach(b=>b.onclick=()=>openEntry(+b.dataset.i));
+  $('#storeInfo').textContent=`${h.length} Ablesung${h.length===1?'':'en'} auf diesem Gerät`;}
+const kpiHTML=m=>m.kpi.map((x,i)=>`<div class="${i===0?'big':''}"><span>${esc(x[0])}</span><b>${fmtN(x[1],x[3])} ${esc(x[2])}</b></div>`).join('');
+const checksHTML=m=>m.checks.length?`<ul class="chk">${m.checks.map(([c,t])=>`<li class="${c}">${icon(c==='ok'?'ok':c==='warn'?'warn':'info')}<span>${esc(t)}</span></li>`).join('')}</ul>`:'';
+
+/* ---------- Bottom-Sheet und Rückgängig-Leiste ---------- */
+function openSheet(html){$('#sheet').innerHTML='<div class="grab"></div>'+html;$('#sheetBg').hidden=false;}
+function closeSheet(){$('#sheetBg').hidden=true;}
+$('#sheetBg').addEventListener('click',e=>{if(e.target.id==='sheetBg')closeSheet();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet();});
+let undoT=null,undoFn=null;
+function toast(msg,fn){$('#undoMsg').textContent=msg;undoFn=fn||null;$('#undoBtn').hidden=!fn;$('#undo').hidden=false;clearTimeout(undoT);undoT=setTimeout(()=>{$('#undo').hidden=true;undoFn=null;},6000);}
+$('#undoBtn').onclick=()=>{const f=undoFn;$('#undo').hidden=true;undoFn=null;f&&f();};
+function openEntry(i){const h=hist(),e=h[i];if(!e)return;const m=heatModel(vm(e));
+  openSheet(`<div class="row between"><h2 style="margin:0">Wärmezähler ${esc(m.dev||'')}</h2><span class="mut">${esc(fmtDT(new Date(e.t)))}</span></div>`+
+    `<div class="kpi" style="margin-top:10px">${kpiHTML(m)}</div>`+
+    (m.since?`<div class="card" style="margin-top:12px"><h2>Seit Stichtag</h2><div class="kpi"><div><span>Wärmeenergie</span><b>${fmtN(m.since.E,3)} ${esc(m.since.Eu)}</b></div>${isFinite(m.since.V)?`<div><span>Volumen</span><b>${fmtN(m.since.V,2)} m³</b></div>`:''}</div></div>`:'')+
+    (m.checks.length?`<div class="card" style="margin-top:12px"><h2>Prüfung</h2>${checksHTML(m)}</div>`:'')+
+    (e.mon?`<p class="mut">${e.mon.rows.length} Monatswerte gespeichert (im PDF und CSV enthalten).</p>`:'')+
+    `<div class="row" style="margin-top:12px"><button class="btn pri" id="shPdf">Als PDF</button><button class="btn" id="shCsv">CSV</button><button class="btn danger" id="shDel">Löschen</button></div>`);
+  $('#shPdf').onclick=()=>{closeSheet();printReport(e);};
+  $('#shCsv').onclick=()=>csvEntry(e);
+  $('#shDel').onclick=()=>{const hh=hist();const [x]=hh.splice(i,1);saveHist(hh);renderHist();closeSheet();toast('Ablesung gelöscht',()=>{const h2=hist();h2.splice(i,0,x);saveHist(h2);renderHist();});};}
+
+/* ---------- CSV ---------- */
+function download(name,text,type='text/csv'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+const dcomma=v=>/^-?\d+\.\d+$/.test(String(v))?String(v).replace('.',','):String(v);
+const q=v=>{const s=String(v??'');return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
+function csvEntry(e){const m=heatModel(vm(e));
+  const L=[['Zeitpunkt',fmtDT(new Date(e.t))],['Kennung',e.ident||''],['Gerätenummer',m.dev||''],[],['Kennzahl','Bedeutung','Wert','Einheit','Rohwert']];
+  for(const v of e.vals)L.push([v.obis,describe(v.key),dcomma(v.value),v.unit,v.raw]);
+  if(e.mon){L.push([],['Monatswerte']);const cols=e.mon.cols.slice().sort((a,b)=>(/^Datum/.test(b)-/^Datum/.test(a)));L.push(['Monat',...cols]);
+    for(const [mm,r] of e.mon.rows.slice().sort((a,b)=>a[0]-b[0])){const mp=new Map(r);L.push([-mm,...cols.map(c=>{const v=mp.get(c);return v==null?'':typeof v==='number'?dcomma(v):v;})]);}}
+  download(`waermezaehler_${m.dev||'zaehler'}_${stamp()}.csv`,L.map(r=>r.map(q).join(';')).join('\n'));}
+$('#stCsv').onclick=()=>{if(!ST.vals.size)return;csvEntry(snapshot());};
+$('#btnCsvMon').onclick=()=>{const ms=[...MON.rows.keys()].sort((a,b)=>a-b);if(!ms.length)return;const cols=monCols();
+  download(`monatswerte_${heatModel(ST.vals).dev||'waermezaehler'}_${stamp()}.csv`,[['Monat',...cols],...ms.map(m=>[-m,...cols.map(c=>{const v=MON.rows.get(m).get(c);return v==null?'':typeof v==='number'?dcomma(v):v;})])].map(r=>r.map(q).join(';')).join('\n'));};
+$('#btnCsvHist').onclick=()=>{const h=hist();if(!h.length)return;
+  const L=[['Zeitpunkt','Gerätenummer','Wärmeenergie','Einheit','Volumen m³','Leistung kW','Vorlauf °C','Rücklauf °C']];
+  for(const e of h){const mm=heatModel(vm(e)),g=k=>vm(e).get(k)?.value??'';L.push([fmtDT(new Date(e.t)),mm.dev,dcomma(g('6.8')),vm(e).get('6.8')?.unit||'',dcomma(g('6.26')),dcomma(g('6.4')),dcomma(g('6.29')),dcomma(g('6.28'))]);}
+  download(`waermezaehler_verlauf_${stamp()}.csv`,L.map(r=>r.map(q).join(';')).join('\n'));};
+
+/* ---------- Als PDF speichern (druckfreundliche Seite, Browser-Druckdialog) ---------- */
+function printReport(e){const m=heatModel(vm(e));
+  const kpiRows=m.kpi.map(x=>`<tr><td>${esc(x[0])}</td><td class="r">${fmtN(x[1],x[3])} ${esc(x[2])}</td></tr>`).join('');
+  const since=m.since?`<h2>Seit Stichtag</h2><table><tr><td>Wärmeenergie</td><td class="r">${fmtN(m.since.E,3)} ${esc(m.since.Eu)}</td></tr>${isFinite(m.since.V)?`<tr><td>Volumen</td><td class="r">${fmtN(m.since.V,2)} m³</td></tr>`:''}</table>`:'';
+  const checks=m.checks.length?`<h2>Prüfung</h2><table>${m.checks.map(([c,t])=>`<tr><td style="width:12mm">${c==='ok'?'OK':c==='warn'?'<b class="w">Achtung</b>':'Info'}</td><td>${esc(t)}</td></tr>`).join('')}</table>`:'';
+  const prev=m.prev.length?`<h2>Stichtag / Vorjahr</h2><table>${m.prev.map(x=>`<tr><td>${esc(describe(x.key)||x.obis)}</td><td class="r">${esc(x.raw.includes('&')?x.raw.replace(/&/g,' · '):x.value)} ${esc(x.unit)}</td></tr>`).join('')}</table>`:'';
+  let mon='';if(e.mon&&e.mon.rows.length){const cols=e.mon.cols.slice().sort((a,b)=>(/^Datum/.test(b)-/^Datum/.test(a)));
+    mon=`<h2>Monatswerte</h2><table><tr><th>Monat</th>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>`+e.mon.rows.slice().sort((a,b)=>a[0]-b[0]).map(([mm,r])=>{const mp=new Map(r);return `<tr><td>−${mm}</td>${cols.map(c=>{const v=mp.get(c);return `<td class="r">${v==null?'':esc(fmtV(v))}</td>`;}).join('')}</tr>`;}).join('')+'</table>';}
+  const all=`<h2>Alle Werte</h2><table>${e.vals.map(x=>`<tr><td class="mono">${esc(x.obis)}</td><td>${esc(describe(x.key))}</td><td class="r">${esc(x.raw.includes('&')?x.raw.replace(/&/g,' · '):x.value)} ${esc(x.unit)}</td></tr>`).join('')}</table>`;
+  $('#printArea').innerHTML=`<h1>Fernwärmezähler – Ablesung</h1><div class="meta">Gerätenummer ${esc(m.dev||'–')}${m.own?' · Eigentumsnummer '+esc(m.own):''} · Kennung ${esc(e.ident||'–')} · Ablesung ${esc(fmtDT(new Date(e.t)))}</div><h2>Kennzahlen</h2><table>${kpiRows}</table>${since}${checks}${prev}${mon}${all}`;
+  const old=document.title;document.title=`Waermezaehler_${m.dev||'Zaehler'}_${stamp()}`;
+  const back=()=>{document.title=old;window.removeEventListener('afterprint',back);};window.addEventListener('afterprint',back);
+  setTimeout(()=>{try{window.print();}catch(err){status('Drucken nicht möglich: '+err.message,'err');}},120);}
+$('#stPdf').onclick=()=>{if(ST.vals.size)printReport(snapshot());};
+
+/* ---------- Bedienung ---------- */
+const PG=$('#pages'),TABS=$$('#tabs button');
+function showTab(i){PG.scrollTo({left:i*PG.clientWidth,behavior:'smooth'});}
+TABS.forEach((b,i)=>b.onclick=()=>showTab(i));
+let tabT=null;
+function syncTab(){const i=Math.round(PG.scrollLeft/PG.clientWidth);TABS.forEach((b,j)=>b.classList.toggle('act',j===i));}
+PG.addEventListener('scroll',()=>{clearTimeout(tabT);tabT=setTimeout(syncTab,40);},{passive:true});
+window.addEventListener('resize',()=>{const i=Math.max(0,TABS.findIndex(b=>b.classList.contains('act')));PG.scrollLeft=i*PG.clientWidth;});
+$('#stRead').onclick=()=>{if(busy)return;run('Wärmezähler auslesen',opHeat,$('#stRead'));};
+$('#stMon').onclick=()=>{if(busy){stopReq=true;status('Stoppt nach dem aktuellen Monat …','warn');return;}run('Monatswerte',opMonths,$('#stMon'));};
+$('#btnMon').onclick=()=>{if(!busy)run('Monatswerte',opMonths,$('#stMon'));};
+$('#btnSave').onclick=()=>{if(!ST.vals.size)return;const h=hist();h.unshift(snapshot());while(h.length>100)h.pop();saveHist(h);renderHist();toast('Ablesung gespeichert');};
+$('#btnHistClear').onclick=()=>{const old=hist();if(!old.length){status('Der Verlauf ist leer.');return;}saveHist([]);renderHist();toast(`${old.length} Ablesung${old.length===1?'':'en'} gelöscht`,()=>{saveHist(old);renderHist();});};
+
+/* ---------- Start ---------- */
+$('#ver').textContent=VERSION;
+renderHeat();renderMon();renderHist();setConn(false);
+$('#bleInfo').textContent=S.bleName?'Gespeicherter Kopf: '+S.bleName:'';
+if(S.transport==='ble'&&S.bleId&&!IOS)Promise.race([BleT.remembered(),sleep(2500).then(()=>null)]).then(r=>{if(r&&!window._lastBle){window._lastBle=r;log('INFO','Gespeicherter Kopf gefunden: '+(r.dev.name||r.dev.id));}});
+if(!navigator.bluetooth&&!('serial' in navigator))status('Dieser Browser kann weder Bluetooth noch COM-Port – Chrome (Android/PC) verwenden. Demo geht trotzdem.','warn');
+if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
