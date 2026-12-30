@@ -134,7 +134,7 @@ const ABL=()=>Y().abl??=(Object.keys(S.years).filter(y=>+y<+S.y&&S.years[y].abl?
 const ABD=()=>Y().abd??'';
 const stField=(l,k,d)=>field(l,'st_'+k,S.st?.[k]??d,'text');
 const stCard=()=>`<div class="card"><h2>Stammdaten ändern</h2>${stField('Adresse Haus 1','a1',DF.a1)}${stField('Adresse Haus 2','a2',DF.a2)}${F.map((f,i)=>stField('Haus 1, Wohnung '+(i+1),'n1_'+i,DF.n1[i])+stField('Zählernummer Wohnung '+(i+1),'nr1_'+i,DF.nr1[i])).join('')}${F2.map((f,i)=>stField('Haus 2, Wohnung '+(i+1),'n2_'+i,DF.n2[i])).join('')}${[['a','Nummer Allgemeinzähler Haus 1'],['h','Nummer Heizungsstromzähler'],['b','Nummer Allgemeinzähler Haus 2'],['w1','Nummer Wärmezähler Haus 1'],['w2','Nummer Wärmezähler Haus 2'],['ue','Nummer Übergabezähler']].map(([k,l])=>stField(l,k,DF[k])).join('')}</div>`;
-const ablCard=()=>`<div class="card"><h2>Ableseprotokoll ${S.y}</h2>${field('Ablesedatum','abd',esc(ABD()),'text')}${ABL().map((z,j)=>`<div style="border-top:1px solid var(--ln);margin-top:8px">${field('Zähler','ab'+j+'_0',z[0],'text')}${field('Nummer','ab'+j+'_1',z[1],'text')}${field('Stand mit Einheit','ab'+j+'_2',z[2],'text')}</div>`).join('')}<button class="btn sec" id="ablAdd">Zeile hinzufügen</button><div class="note">Eine Zeile verschwindet aus dem PDF, wenn du alle drei Felder leerst.</div></div>`;
+const ablCard=()=>`<div class="card"><h2>Ableseprotokoll ${S.y}</h2>${field('Ablesedatum','abd',esc(ABD()),'text')}${ABL().map((z,j)=>`<div style="border-top:1px solid var(--ln);margin-top:8px">${field('Zähler','ab'+j+'_0',z[0],'text')}${field('Nummer','ab'+j+'_1',z[1],'text')}${field('Stand mit Einheit','ab'+j+'_2',z[2],'text')}${camRow(j,'abl')}</div>`).join('')}<button class="btn sec" id="ablAdd">Zeile hinzufügen</button><div class="note">Eine Zeile verschwindet aus dem PDF, wenn du alle drei Felder leerst.</div></div>`;
 let cloud={};try{cloud=JSON.parse(localStorage.getItem('nebenkosten-cloud'))||{}}catch(e){}
 let found=null,busy='';
 const upCard=()=>`<div class="card"><h2>Abrechnung hochladen</h2><div class="note">PDF oder Fotos der Abrechnungen und Rechnungen. Die Werte werden gelesen, du prüfst sie vor dem Übernehmen.</div><input type="file" id="docs" accept="application/pdf,image/*" multiple hidden><button class="btn" id="pick" ${busy?'disabled':''}>${busy||'Dateien auswählen'}</button>${found?foundHtml():''}</div>`;
@@ -197,7 +197,7 @@ function history(z){const h={};Object.values(S.years).forEach(y=>{const d=iso(y.
 function rows(z){const h=history(z);return h.map((x,i)=>{const p=h[i-1];if(!p)return{...x,diff:null};const m3=/m³/.test(x.v),diff=Math.round((zwNum(x.v)-zwNum(p.v))*1000)/1000,days=Math.round((new Date(x.d)-new Date(p.d))/864e5);return{...x,diff,days,unit:m3?'m³':'kWh'}})}
 const fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:1});
 const diffText=x=>x.diff==null?'–':x.diff<0?`<span style="color:#d93025">⚠ ${fmt(x.diff)} ${x.unit}</span>`:`${fmt(x.diff)} ${x.unit} in ${x.days} Tagen`;
-const zwCard=()=>{const list=ABL().map((z,j)=>({z,j,h:rows(z)}));return`<div class="card"><h2>Zwischenstände</h2><div class="note">Zum Beispiel jeden Monat. Die Jahresabrechnung ändert sich dadurch nicht.</div>${zwOpen?`<label><span>Datum</span><input type="date" id="zwd" value="${today()}"></label>${list.map(x=>`<label><span>${esc(x.z[0])}<br><small>${x.h.length?'zuletzt '+esc(x.h.at(-1).v)+' am '+de(x.h.at(-1).d):esc(x.z[1])}</small></span><input id="zw${x.j}" inputmode="decimal" placeholder="${unitOf(x.z)}"></label>`).join('')}<button class="btn" id="zwsave">Stände speichern</button><button class="btn sec" id="zwno">Abbrechen</button>`:'<button class="btn" id="zwnew">Stände eintragen</button>'}${list.filter(x=>x.h.some(e=>e.zw)).map(x=>`<details style="margin-top:8px"><summary style="min-height:44px">${esc(x.z[0])} · ${diffText(x.h.at(-1))}</summary><table style="width:100%;font-size:13px;text-align:right">${x.h.slice().reverse().map(e=>`<tr><td style="text-align:left">${de(e.d)}</td><td>${esc(e.v)}</td><td>${diffText(e)}</td></tr>`).join('')}</table></details>`).join('')}${(S.zw||[]).length?`<button class="btn sec" id="zwdel">Letzte löschen (${de(S.zw.at(-1).d)})</button>`:''}<button class="btn sec" id="csv">Als Tabelle speichern (Google Sheets)</button></div>`};
+const zwCard=()=>{const list=ABL().map((z,j)=>({z,j,h:rows(z)}));return`<div class="card"><h2>Zwischenstände</h2><div class="note">Zum Beispiel jeden Monat. Die Jahresabrechnung ändert sich dadurch nicht.</div>${zwOpen?`<label><span>Datum</span><input type="date" id="zwd" value="${today()}"></label>${list.map(x=>`<label><span>${esc(x.z[0])}<br><small>${x.h.length?'zuletzt '+esc(x.h.at(-1).v)+' am '+de(x.h.at(-1).d):esc(x.z[1])}</small></span><input id="zw${x.j}" inputmode="decimal" placeholder="${unitOf(x.z)}"></label>${camRow(x.j,'zw')}`).join('')}<button class="btn" id="zwsave">Stände speichern</button><button class="btn sec" id="zwno">Abbrechen</button>`:'<button class="btn" id="zwnew">Stände eintragen</button>'}${list.filter(x=>x.h.some(e=>e.zw)).map(x=>`<details style="margin-top:8px"><summary style="min-height:44px">${esc(x.z[0])} · ${diffText(x.h.at(-1))}</summary><table style="width:100%;font-size:13px;text-align:right">${x.h.slice().reverse().map(e=>`<tr><td style="text-align:left">${de(e.d)}</td><td>${esc(e.v)}</td><td>${diffText(e)}</td></tr>`).join('')}</table></details>`).join('')}${(S.zw||[]).length?`<button class="btn sec" id="zwdel">Letzte löschen (${de(S.zw.at(-1).d)})</button>`:''}<button class="btn sec" id="csv">Als Tabelle speichern (Google Sheets)</button></div>`};
 function zwStore(d,w,msg){const old=structuredClone(S);S.zw??=[];let e=S.zw.find(x=>x.d==d);if(!e)S.zw.push(e={d,w:{}});Object.assign(e.w,w);S.zw.sort((a,b)=>a.d.localeCompare(b.d));zwOpen=false;save();all();toast(msg,()=>{S=old;save();all()})}
 function zwSave(){const d=$('zwd').value;if(!d)return toast('Bitte Datum wählen');const w={};ABL().forEach((z,j)=>{const v=$('zw'+j).value.trim();if(v&&/\d/.test(v))w[mkey(z)]=v.replace(/[^0-9.,]/g,'')+' '+unitOf(z)});if(!Object.keys(w).length)return toast('Noch kein Stand eingetragen');zwStore(d,w,'Zwischenstände gespeichert')}
 function zwFromPhotos(){const w={};for(const[i,r]of reads.entries()){const v=$('rv'+i).value.trim(),t=$('rt'+i).value;if(!v)return toast('Bei einem Foto fehlt der Stand');
@@ -214,6 +214,23 @@ async function sendSheet(){sheetTimer=0;if(!cloud.url||!cloud.token)return;const
  try{await api('tabelle',{rows,state:S});cloud.sent=sig;try{localStorage.setItem('nebenkosten-cloud',JSON.stringify(cloud))}catch(e){}toast('In Google Sheets eingetragen')}catch(e){toast('Sheets: '+e.message)}}
 function saveTable(){const t=tableCsv();if(t.length<2)return toast('Noch keine Zählerstände vorhanden');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t.map(x=>x.join(';')).join('\r\n')],{type:'text/csv'}));a.download='Zaehlerstaende '+today()+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3);toast('Tabelle gespeichert, liegt in den Downloads')}
+const fotos=new Map();let camFor=null,viewKey='';
+const fdb=()=>new Promise((ok,no)=>{const q=indexedDB.open('nebenkosten-fotos',1);q.onupgradeneeded=()=>q.result.createObjectStore('f',{keyPath:'key'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+async function fput(f,del){const db=await fdb();return new Promise((ok,no)=>{const t=db.transaction('f','readwrite');del?t.objectStore('f').delete(f.key):t.objectStore('f').put(f);t.oncomplete=()=>{db.close();ok()};t.onerror=t.onabort=()=>no(t.error)})}
+async function floadAll(){try{const db=await fdb();db.transaction('f').objectStore('f').getAll().onsuccess=e=>{db.close();e.target.result.forEach(f=>fotos.set(f.key,f));all()}}catch(e){}}
+const shot=(z,y)=>[...fotos.values()].filter(f=>f.m==mkey(z)&&(!y||f.y==y)).sort((a,b)=>b.d.localeCompare(a.d));
+const thumb=f=>`<img src="${f.url}" data-view="${esc(f.key)}" alt="Foto ${esc(f.name)} ${de(f.d)}" style="width:52px;height:52px;object-fit:cover;border-radius:10px;cursor:pointer">`;
+const camRow=(j,ctx)=>{const list=ctx=='abl'?shot(ABL()[j],S.y):shot(ABL()[j]).slice(0,3);return`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"><button class="btn sec" data-cam="${j}" data-ctx="${ctx}" style="width:auto;margin:0;padding:0 16px;min-height:44px">Foto aufnehmen</button><span id="ft_${ctx}${j}" style="display:contents">${list.map(thumb).join('')}</span></div>`};
+async function takeShot(file){if(!file||!camFor)return;const{j,ctx}=camFor,z=ABL()[j];
+ const d=(ctx=='zw'&&$('zwd')?.value)||(ctx=='abl'&&iso(ABD()))||today(),y=ctx=='abl'?S.y:d.slice(0,4);
+ try{const p=await shrink(file),f={key:mkey(z)+'|'+y+'|'+d+'|'+Date.now(),m:mkey(z),name:z[0],nummer:z[1],y,d,url:p.url};
+  await fput(f);fotos.set(f.key,f);$('ft_'+ctx+j)?.insertAdjacentHTML('afterbegin',thumb(f));toast('Foto gespeichert');sendFoto(f)}
+ catch(e){toast('Foto konnte nicht gespeichert werden')}}
+async function sendFoto(f){if(!cloud.url||!cloud.token)return;try{await api('foto',{name:(f.d+' '+f.name+' '+f.nummer).replace(/[^\p{L}\p{N} ._-]/gu,'')+'.jpg',data:f.url.split(',')[1]});toast('Foto in Google Drive abgelegt')}catch(e){toast('Drive: '+e.message)}}
+function viewShot(key){const f=fotos.get(key);if(!f)return;viewKey=key;closeShot();const o=document.createElement('div');o.id='viewer';o.style.cssText='position:fixed;inset:0;z-index:50;background:#000e;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:16px';o.innerHTML=`<div style="color:#fff;text-align:center">${esc(f.name)} · ${de(f.d)}</div><img src="${f.url}" alt="" style="max-width:100%;max-height:70vh;object-fit:contain"><button class="btn" id="vclose">Schließen</button><button class="btn sec" id="vdel">Foto löschen</button>`;document.body.append(o)}
+const closeShot=()=>$('viewer')?.remove();
+async function delShot(){const f=fotos.get(viewKey);closeShot();if(!f)return;await fput(f,true);fotos.delete(f.key);all();toast('Foto gelöscht',()=>{fput(f);fotos.set(f.key,f);all()})}
+const docShots=()=>{const l=[...fotos.values()].filter(f=>f.y==S.y).sort((a,b)=>a.name.localeCompare(b.name)||a.d.localeCompare(b.d));return l.length?`<h4>Zählerfotos ${S.y}</h4><div style="display:flex;flex-wrap:wrap;gap:8px">${l.map(f=>`<figure style="margin:0;width:31%;break-inside:avoid"><img src="${f.url}" alt="" style="width:100%"><figcaption style="font-size:9px">${esc(f.name)} ${esc(f.nummer)} · ${de(f.d)}</figcaption></figure>`).join('')}</div>`:''};
 function takeReads(){
  const list=reads.map((r,i)=>({...r,v:$('rv'+i).value.trim(),z:$('rt'+i).value}));
  if(list.some(r=>!r.v))return toast('Bei einem Foto fehlt der Stand');
@@ -291,7 +308,7 @@ function doc(c){
  <h4>Haus 1 je Wohnung</h4>${flats(h1)}
  <h4>Haus 2 je Wohnung</h4>${flats(h2)}
  <div style="margin-top:8px">Haus 2 ist nur nach Wohnfläche verteilt, weil die Zählerstände der Wohnungen fehlen. Ein Strich bedeutet: Wert noch nicht eingetragen.</div>
- ${posTable()}
+ ${posTable()}${docShots()}
  ${ABL().some(z=>history(z).some(e=>e.zw&&e.d.startsWith(S.y)))?`<h4>Zwischenablesungen ${S.y}</h4>${tab(['Zähler','Datum','Stand','Verbrauch seit davor'],ABL().flatMap(z=>rows(z).filter(e=>e.zw&&e.d.startsWith(S.y)).map(e=>[esc(z[0]),de(e.d),esc(e.v),diffText(e)])))}`:''}
  <h4 class="pb">Zähler und Verbräuche</h4>${tab(['Zähler','Nummer','Stand alt','Stand neu','Verbrauch kWh'],[...F.map((f,i)=>['Wärme Haus 1 '+f[0],f[2],fm(num(start(i))),fm(num(Y().end[i])),fm(c.v[i])]),sm(['Summe Wohnungen Haus 1','','','',fm(c.sum)]),
  ...[['a','Allgemeinstrom Haus 1',esc(ST('a'))],['h','Heizungsstrom',esc(ST('h'))],['b','Allgemeinstrom Haus 2',esc(ST('b'))],['w1','Wärmezähler Haus 1',esc(ST('w1'))],['w2','Wärmezähler Haus 2',esc(ST('w2'))]].map(([k,n,nr])=>[n,nr,fm(num(old(k)),k=='h'?2:0),fm(num(Y().p[k+'e']),k=='h'?2:0),fm(diff(k))]),
@@ -316,6 +333,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(b.id=='rzw')return zwFromPhotos();
  if(b.id=='zwnew'||b.id=='zwno'){zwOpen=b.id=='zwnew';return inputs()}
  if(b.id=='zwsave')return zwSave();
+ if(b.dataset.cam){camFor={j:+b.dataset.cam,ctx:b.dataset.ctx};return $('fcam').click()}
+ if(b.id=='vclose')return closeShot();
+ if(b.id=='vdel')return delShot();
  if(b.id=='csv')return saveTable();
  if(b.id=='zwdel'){const old=structuredClone(S);S.zw.pop();save();all();return toast('Gelöscht',()=>{S=old;save();all()})}
  if(b.id=='rdrop'){reads=[];return inputs()}
@@ -348,7 +368,10 @@ document.addEventListener('change',e=>{if(e.target.id=='file'&&e.target.files[0]
 addEventListener('resize',()=>$('main').scrollLeft=page*$('main').clientWidth);
 document.addEventListener('change',e=>{sync(e.target.id);if(e.target.id=='autoread'){cloud.auto=e.target.checked;try{localStorage.setItem('nebenkosten-cloud',JSON.stringify(cloud))}catch(x){}return inputs()}if(e.target.id=='cam'||e.target.id=='gal')readMeters([...e.target.files]);else if(e.target.id=='docs')readDocs(e.target.files);else if(/^r[vt]\d+$/.test(e.target.id))reads[e.target.id.slice(2)][e.target.id[1]=='v'?'wert':'ziel']=e.target.value;else if(e.target.dataset.f)found.items[e.target.dataset.f].on=e.target.checked});
 if('serviceWorker' in navigator&&location.protocol=='https:')navigator.serviceWorker.register('sw.js');
-all();mark(0);sheetOn=true;autoSheet();
+document.body.insertAdjacentHTML('beforeend','<input type="file" id="fcam" accept="image/*" capture="environment" hidden>');
+document.addEventListener('change',e=>{if(e.target.id=='fcam'){takeShot(e.target.files[0]);e.target.value=''}});
+document.addEventListener('click',e=>{if(e.target.dataset.view)viewShot(e.target.dataset.view)});
+all();mark(0);sheetOn=true;autoSheet();floadAll();
 </script>
 </body>
 </html>

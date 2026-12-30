@@ -22,6 +22,7 @@ function doPost(e) {
     if (!P.getProperty('APP_TOKEN') || req.token !== P.getProperty('APP_TOKEN')) return json_({ ok: false, error: 'Zugangscode falsch' });
     if (req.action === 'lesen') return json_({ ok: true, daten: lesen_(req.files || []) });
     if (req.action === 'zaehler') return json_({ ok: true, daten: zaehler_(req.files || []) });
+    if (req.action === 'foto') { ordner_().createFile(Utilities.newBlob(Utilities.base64Decode(req.data), 'image/jpeg', String(req.name))); return json_({ ok: true }); }
     if (req.action === 'tabelle') { speichern_(req.state); tabelle_(req.rows); return json_({ ok: true }); }
     if (req.action === 'speichern') { speichern_(req.state); return json_({ ok: true }); }
     if (req.action === 'laden') return json_({ ok: true, state: laden_() });
