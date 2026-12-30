@@ -84,7 +84,10 @@ const KEY='nebenkosten-v1';let S=structuredClone(DEF);
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.years)S=s}catch(e){}
 Object.values(S.years).forEach(y=>y.p={...base,...y.p});
 S.m2b??=F2.map(f=>'');
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}autoSheet()};
+let sheetTimer,sheetOn=false;
+function autoSheet(){if(!sheetOn)return;clearTimeout(sheetTimer);sheetTimer=setTimeout(sendSheet,3000)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&sheetTimer){clearTimeout(sheetTimer);sendSheet()}});
 const $=id=>document.getElementById(id);
 const num=v=>{v=String(v??'').trim().replace(/\s/g,'');if(!v)return NaN;if(v.includes(','))v=v.replace(/\./g,'').replace(',','.');return Number(v)};
 const fm=(x,d=0)=>Number.isFinite(x)?x.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
@@ -200,13 +203,15 @@ function zwSave(){const d=$('zwd').value;if(!d)return toast('Bitte Datum wählen
 function zwFromPhotos(){const w={};for(const[i,r]of reads.entries()){const v=$('rv'+i).value.trim(),t=$('rt'+i).value;if(!v)return toast('Bei einem Foto fehlt der Stand');
   const j=ABL().findIndex((z,j)=>t[0]=='r'?j==t.slice(1):t?calcOf(z)==t:r.nummer&&nr(z[1])==nr(r.nummer));if(j<0)return toast('Bitte bei jedem Foto den Zähler auswählen');w[mkey(ABL()[j])]=v+' '+r.einheit}
  reads=[];zwStore(today(),w,'Als Zwischenstand gespeichert')}
-function tableCsv(){
- const q=t=>'"'+String(t??'').replace(/^(?=[=+@-])/,"'").replace(/"/g,'""')+'"',n=x=>Number.isFinite(x)?String(x).replace('.',','):'';
+function tableCsv(raw){
+ const q=t=>raw?String(t??''):'"'+String(t??'').replace(/^(?=[=+@-])/,"'").replace(/"/g,'""')+'"',n=x=>Number.isFinite(x)?String(x).replace('.',','):'';
  const out=[['Zähler','Nummer','Datum','Stand','Einheit','Verbrauch seit davor','Einheit Verbrauch','Tage']];
  const names=new Map();Object.keys(S.years).sort().forEach(y=>(S.years[y].abl||[]).forEach(z=>{if(z[0]||z[1])names.set(mkey(z),z)}));
  const line=(z,date,v,x={})=>out.push([q(z[0]),q(z[1]),date,n(zwNum(v)*(/MWh/i.test(v)?.001:1)),/MWh/i.test(v)?'MWh':/m³/.test(v)?'m³':'kWh',x.diff==null?'':n(x.diff),x.diff==null?'':x.unit,x.days??'']);
  names.forEach(z=>{rows(z).forEach(e=>line(z,de(e.d),e.v,e));Object.entries(S.years).forEach(([y,t])=>{if(!iso(t.abd))(t.abl||[]).forEach(a=>{if(mkey(a)==mkey(z)&&a[2])line(z,'Jahr '+y,a[2])})})});
  return out}
+async function sendSheet(){sheetTimer=0;if(!cloud.url||!cloud.token)return;const rows=tableCsv(true);if(rows.length<2)return;const sig=JSON.stringify(rows);if(sig==cloud.sent)return;
+ try{await api('tabelle',{rows,state:S});cloud.sent=sig;try{localStorage.setItem('nebenkosten-cloud',JSON.stringify(cloud))}catch(e){}toast('In Google Sheets eingetragen')}catch(e){toast('Sheets: '+e.message)}}
 function saveTable(){const t=tableCsv();if(t.length<2)return toast('Noch keine Zählerstände vorhanden');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t.map(x=>x.join(';')).join('\r\n')],{type:'text/csv'}));a.download='Zaehlerstaende '+today()+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3);toast('Tabelle gespeichert, liegt in den Downloads')}
 function takeReads(){
@@ -343,7 +348,7 @@ document.addEventListener('change',e=>{if(e.target.id=='file'&&e.target.files[0]
 addEventListener('resize',()=>$('main').scrollLeft=page*$('main').clientWidth);
 document.addEventListener('change',e=>{sync(e.target.id);if(e.target.id=='autoread'){cloud.auto=e.target.checked;try{localStorage.setItem('nebenkosten-cloud',JSON.stringify(cloud))}catch(x){}return inputs()}if(e.target.id=='cam'||e.target.id=='gal')readMeters([...e.target.files]);else if(e.target.id=='docs')readDocs(e.target.files);else if(/^r[vt]\d+$/.test(e.target.id))reads[e.target.id.slice(2)][e.target.id[1]=='v'?'wert':'ziel']=e.target.value;else if(e.target.dataset.f)found.items[e.target.dataset.f].on=e.target.checked});
 if('serviceWorker' in navigator&&location.protocol=='https:')navigator.serviceWorker.register('sw.js');
-all();mark(0);
+all();mark(0);sheetOn=true;autoSheet();
 </script>
 </body>
 </html>

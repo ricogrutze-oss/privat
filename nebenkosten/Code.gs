@@ -8,6 +8,11 @@ function einrichten() {
   // Ohne Schlüssel funktioniert nur das Speichern und Laden.
   if (!P.getProperty('ORDNER_ID')) P.setProperty('ORDNER_ID', DriveApp.createFolder('Nebenkosten').getId());
   if (!P.getProperty('APP_TOKEN')) P.setProperty('APP_TOKEN', Utilities.getUuid().replace(/-/g, ''));
+  if (!P.getProperty('TABELLE_ID')) {
+    const t = SpreadsheetApp.create('Nebenkosten Zählerstände');
+    DriveApp.getFileById(t.getId()).moveTo(DriveApp.getFolderById(P.getProperty('ORDNER_ID')));
+    P.setProperty('TABELLE_ID', t.getId());
+  }
   Logger.log('Zugangscode für die App: ' + P.getProperty('APP_TOKEN'));
 }
 
@@ -17,6 +22,7 @@ function doPost(e) {
     if (!P.getProperty('APP_TOKEN') || req.token !== P.getProperty('APP_TOKEN')) return json_({ ok: false, error: 'Zugangscode falsch' });
     if (req.action === 'lesen') return json_({ ok: true, daten: lesen_(req.files || []) });
     if (req.action === 'zaehler') return json_({ ok: true, daten: zaehler_(req.files || []) });
+    if (req.action === 'tabelle') { speichern_(req.state); tabelle_(req.rows); return json_({ ok: true }); }
     if (req.action === 'speichern') { speichern_(req.state); return json_({ ok: true }); }
     if (req.action === 'laden') return json_({ ok: true, state: laden_() });
     return json_({ ok: false, error: 'Unbekannte Aktion' });
@@ -40,6 +46,22 @@ function laden_() {
   const it = ordner_().getFilesByName('stand.json');
   if (!it.hasNext()) throw new Error('Noch nichts gespeichert');
   return JSON.parse(it.next().getBlob().getDataAsString());
+}
+
+function tabelle_(rows) {
+  if (!Array.isArray(rows) || rows.length < 2) return;
+  const blatt = SpreadsheetApp.openById(P.getProperty('TABELLE_ID')).getSheets()[0];
+  const werte = rows.map((r, i) => r.map((v, k) => {
+    v = String(v == null ? '' : v);
+    if (i && k === 2 && /^\d\d\.\d\d\.\d{4}$/.test(v)) { const d = v.split('.'); return new Date(d[2], d[1] - 1, d[0]); }
+    if (i && (k === 3 || k === 5 || k === 7) && /^-?\d+(,\d+)?$/.test(v)) return Number(v.replace(',', '.'));
+    return /^[=+@-]/.test(v) ? "'" + v : v;
+  }));
+  blatt.clearContents();
+  blatt.getRange('B:B').setNumberFormat('@');
+  blatt.getRange('C:C').setNumberFormat('dd.mm.yyyy');
+  blatt.getRange(1, 1, werte.length, werte[0].length).setValues(werte);
+  blatt.setFrozenRows(1);
 }
 
 function lesen_(files) {
