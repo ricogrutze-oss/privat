@@ -127,7 +127,7 @@ const DF={a1:'Haus 1',a2:'Haus 2',n1:F.map(f=>f[0]),nr1:F.map(f=>''),n2:F2.map(f
 const ST=k=>S.st?.[k]??DF[k];
 function stamm(){F.forEach((f,i)=>{const n=S.st?.['n1_'+i];f[0]=esc(n??DF.n1[i]);f[1]=esc(n??['EG','1OG','2OG','3OG','DG'][i]);f[2]=esc(S.st?.['nr1_'+i]??DF.nr1[i])});
  F2.forEach((f,i)=>f[0]=esc(S.st?.['n2_'+i]??DF.n2[i]));METER.a='Allgemeinstrom Haus 1'+(ST('a')?' · '+esc(ST('a')):'')}
-const ABL=()=>Y().abl??[];
+const ABL=()=>Y().abl??=(Object.keys(S.years).filter(y=>+y<+S.y&&S.years[y].abl?.length).sort().reverse().map(y=>S.years[y].abl.map(z=>[z[0],z[1],'']))[0]||[]);
 const ABD=()=>Y().abd??'';
 const stField=(l,k,d)=>field(l,'st_'+k,S.st?.[k]??d,'text');
 const stCard=()=>`<div class="card"><h2>Stammdaten ändern</h2>${stField('Adresse Haus 1','a1',DF.a1)}${stField('Adresse Haus 2','a2',DF.a2)}${F.map((f,i)=>stField('Haus 1, Wohnung '+(i+1),'n1_'+i,DF.n1[i])+stField('Zählernummer Wohnung '+(i+1),'nr1_'+i,DF.nr1[i])).join('')}${F2.map((f,i)=>stField('Haus 2, Wohnung '+(i+1),'n2_'+i,DF.n2[i])).join('')}${[['a','Nummer Allgemeinzähler Haus 1'],['h','Nummer Heizungsstromzähler'],['b','Nummer Allgemeinzähler Haus 2'],['w1','Nummer Wärmezähler Haus 1'],['w2','Nummer Wärmezähler Haus 2'],['ue','Nummer Übergabezähler']].map(([k,l])=>stField(l,k,DF[k])).join('')}</div>`;
@@ -164,7 +164,7 @@ const posTable=()=>{const p=Y().pos||[];return p.length?`<h4>Kostenpositionen la
 let reads=[],reading='';
 const targets=()=>[...F.map((f,i)=>['e'+i,f[0]+' Wärmezähler',f[2]]),...Object.keys(METER).map(k=>['p'+k,METER[k],esc(ST(k))])];
 const nr=s=>String(s??'').toUpperCase().replace(/[^0-9A-Z]/g,'');
-const photoCard=()=>`<div class="card"><h2>Zähler ablesen</h2><div class="note">Zähler fotografieren, Nummer und Stand werden gelesen. Die Werte werden für das Jahr <b>${S.y}</b> eingetragen.</div><input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="file" id="gal" accept="image/*" multiple hidden><button class="btn" id="shoot" ${reading?'disabled':''}>${reading||'Zähler fotografieren'}</button><button class="btn sec" id="album" ${reading?'disabled':''}>Fotos auswählen</button>${reads.map((r,i)=>`<div style="border-top:1px solid var(--ln);margin-top:8px;padding-top:8px"><img src="${r.url}" alt="Zählerfoto" style="max-width:100%;max-height:180px;border-radius:12px"><div class="note">Gelesen: Nummer <b>${esc(r.nummer)||'–'}</b> ${esc(r.hinweis)}</div><label><span>Stand (${r.einheit})</span><input id="rv${i}" inputmode="decimal" value="${esc(r.wert)}"></label><label><span>Zähler</span><select id="rt${i}" style="max-width:60%;min-height:44px"><option value="">Nur ins Protokoll</option>${targets().map(t=>`<option value="${t[0]}" ${t[0]==r.ziel?'selected':''}>${t[1]}</option>`).join('')}</select></label></div>`).join('')}${reads.length?'<button class="btn" id="rtake">Ablesung übernehmen</button><button class="btn sec" id="rdrop">Verwerfen</button>':''}</div>`;
+const photoCard=()=>`<div class="card"><h2>Zähler ablesen</h2><div class="note">Zähler fotografieren, Nummer und Stand werden gelesen. Die Werte werden für das Jahr <b>${S.y}</b> eingetragen.</div><input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="file" id="gal" accept="image/*" multiple hidden><button class="btn" id="shoot" ${reading?'disabled':''}>${reading||'Zähler fotografieren'}</button><button class="btn sec" id="album" ${reading?'disabled':''}>Fotos auswählen</button>${reads.map((r,i)=>`<div style="border-top:1px solid var(--ln);margin-top:8px;padding-top:8px"><img src="${r.url}" alt="Zählerfoto" style="max-width:100%;max-height:180px;border-radius:12px"><div class="note">Gelesen: Nummer <b>${esc(r.nummer)||'–'}</b> ${esc(r.hinweis)}</div><label><span>Stand (${r.einheit})</span><input id="rv${i}" inputmode="decimal" value="${esc(r.wert)}"></label><label><span>Zähler</span><select id="rt${i}" style="max-width:60%;min-height:44px"><option value="">Nur ins Protokoll</option>${targets().concat(ABL().map((z,j)=>['r'+j,z[0]]).filter((x,j)=>!calcOf(ABL()[j]))).map(t=>`<option value="${t[0]}" ${t[0]==r.ziel?'selected':''}>${t[1]}</option>`).join('')}</select></label></div>`).join('')}${reads.length?'<button class="btn" id="rtake">Ablesung übernehmen</button><button class="btn sec" id="rdrop">Verwerfen</button>':''}</div>`;
 async function shrink(file){const img=await createImageBitmap(file),f=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*f;c.height=img.height*f;c.getContext('2d').drawImage(img,0,0,c.width,c.height);const url=c.toDataURL('image/jpeg',.85);return{url,file:{name:'Zaehler.jpg',mime:'image/jpeg',data:url.split(',')[1]}}}
 async function readMeters(files){
  for(let i=0;i<files.length;i++){reading=`Foto ${i+1} von ${files.length} wird gelesen …`;inputs();
@@ -173,13 +173,23 @@ async function readMeters(files){
    reads.push({url:p.url,nummer:d.nummer||'',wert:zahl(kwh),einheit:d.einheit=='m3'?'m³':'kWh',ziel:t?t[0]:'',hinweis:(mwh?'· von MWh in kWh umgerechnet':'')+(t?'':' · keinem Zähler zugeordnet')})}
   catch(e){toast(e.message)}}
  reading='';inputs()}
+const calcOf=z=>(nr(z[1])&&targets().find(t=>nr(t[2])==nr(z[1]))?.[0])||(/^heizung/i.test(z[0])?'ph':'');
+const plain=t=>{let v=String(t).replace(/[^0-9.,]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'');if(/MWh/i.test(t))v=zahl(Math.round(parseFloat(v.replace(',','.'))*1e6)/1e3);return v};
+const fieldOf=t=>t[0]=='e'?'e'+t.slice(1):'p_'+t.slice(1)+'e';
+function setCalc(t,v){if(t[0]=='e')Y().end[t.slice(1)]=v;else Y().p[t.slice(1)+'e']=v;const el=$(fieldOf(t));if(el)el.value=v}
+function sync(id){
+ const m=id.match(/^ab(\d+)_2$/);
+ if(m){const z=ABL()[m[1]],t=calcOf(z);if(t)setCalc(t,plain(z[2]))}
+ else{const t=/^e\d$/.test(id)?id:/^p_(\w+)e$/.test(id)?'p'+id.slice(2,-1):'';if(!t)return;
+  ABL().forEach((z,j)=>{if(calcOf(z)!=t)return;const v=$(id)?.value.trim()??'';z[2]=v?v+' kWh':'';const el=$('ab'+j+'_2');if(el)el.value=z[2]})}
+ save()}
 function takeReads(){
  const list=reads.map((r,i)=>({...r,v:$('rv'+i).value.trim(),z:$('rt'+i).value}));
  if(list.some(r=>!r.v))return toast('Bei einem Foto fehlt der Stand');
  const used=list.map(r=>r.z).filter(Boolean);if(new Set(used).size<used.length)return toast('Ein Zähler ist doppelt ausgewählt');
  const old=structuredClone(S),t=Y();t.abl??=[];t.abd=new Date().toLocaleDateString('de-DE');
- list.forEach(r=>{const k=r.z.slice(1);if(r.z[0]=='e')t.end[k]=r.v;else if(r.z)t.p[k]=r.v;
-  const name=targets().find(x=>x[0]==r.z)?.[1]??'Zähler';let row=t.abl.find(z=>r.nummer&&nr(z[1])==nr(r.nummer));
+ list.forEach(r=>{const k=r.z.slice(1);if(r.z[0]=='r'){const row=t.abl[k];if(row){row[2]=r.v+' '+r.einheit;return}}else if(r.z)setCalc(r.z,r.v);
+  ABL();const name=targets().find(x=>x[0]==r.z)?.[1]??'Zähler';let row=t.abl.find(z=>r.nummer&&nr(z[1])==nr(r.nummer));
   if(!row)t.abl.push(row=[name,String(r.nummer),'']);row[2]=r.v+' '+r.einheit});
  reads=[];save();all();toast('Ablesung übernommen',()=>{S=old;save();all()})}
 function inputs(){stamm();
@@ -299,7 +309,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  save();all()});
 document.addEventListener('change',e=>{if(e.target.id=='file'&&e.target.files[0]){e.target.files[0].text().then(restore);e.target.value=''}});
 addEventListener('resize',()=>$('main').scrollLeft=page*$('main').clientWidth);
-document.addEventListener('change',e=>{if(e.target.id=='cam'||e.target.id=='gal')readMeters([...e.target.files]);else if(e.target.id=='docs')readDocs(e.target.files);else if(/^r[vt]\d+$/.test(e.target.id))reads[e.target.id.slice(2)][e.target.id[1]=='v'?'wert':'ziel']=e.target.value;else if(e.target.dataset.f)found.items[e.target.dataset.f].on=e.target.checked});
+document.addEventListener('change',e=>{sync(e.target.id);if(e.target.id=='cam'||e.target.id=='gal')readMeters([...e.target.files]);else if(e.target.id=='docs')readDocs(e.target.files);else if(/^r[vt]\d+$/.test(e.target.id))reads[e.target.id.slice(2)][e.target.id[1]=='v'?'wert':'ziel']=e.target.value;else if(e.target.dataset.f)found.items[e.target.dataset.f].on=e.target.checked});
 if('serviceWorker' in navigator&&location.protocol=='https:')navigator.serviceWorker.register('sw.js');
 all();mark(0);
 </script>
