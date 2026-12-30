@@ -5,7 +5,7 @@ const P = PropertiesService.getScriptProperties();
 
 function einrichten() {
   if (GEMINI_KEY) P.setProperty('GEMINI_API_KEY', GEMINI_KEY);
-  if (!P.getProperty('GEMINI_API_KEY')) throw new Error('Bitte oben bei GEMINI_KEY den Schlüssel eintragen.');
+  // Ohne Schlüssel funktioniert nur das Speichern und Laden.
   if (!P.getProperty('ORDNER_ID')) P.setProperty('ORDNER_ID', DriveApp.createFolder('Nebenkosten').getId());
   if (!P.getProperty('APP_TOKEN')) P.setProperty('APP_TOKEN', Utilities.getUuid().replace(/-/g, ''));
   Logger.log('Zugangscode für die App: ' + P.getProperty('APP_TOKEN'));

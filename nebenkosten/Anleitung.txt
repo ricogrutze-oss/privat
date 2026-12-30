@@ -7,7 +7,7 @@ GitHub > privat > Add file > Upload files > den ganzen Ordner "nebenkosten" hine
 Google einrichten:
 1. script.google.com > Neues Projekt "Nebenkosten".
 2. Inhalt von Code.gs einfügen.
-3. Bei GEMINI_KEY deinen Gemini-Schlüssel eintragen, Funktion "einrichten" ausführen, Zugriff erlauben.
+3. Nur für automatisches Auslesen: bei GEMINI_KEY deinen Gemini-Schlüssel eintragen. Dann die Funktion "einrichten" ausführen, Zugriff erlauben.
 4. Den Zugangscode aus dem Protokoll kopieren. Danach GEMINI_KEY wieder auf '' setzen.
 5. Bereitstellen > Neue Bereitstellung > Web-App, Ausführen als: Ich, Zugriff: Jeder.
 6. Die URL (endet auf /exec) und den Zugangscode im Tool unter Einstellungen eintragen.
