@@ -139,7 +139,7 @@ let cloud={};try{cloud=JSON.parse(localStorage.getItem('nebenkosten-cloud'))||{}
 let found=null,busy='';
 const upCard=()=>`<div class="card"><h2>Abrechnung hochladen</h2><div class="note">PDF oder Fotos der Abrechnungen und Rechnungen. Die Werte werden gelesen, du prüfst sie vor dem Übernehmen.</div><input type="file" id="docs" accept="application/pdf,image/*" multiple hidden><button class="btn" id="pick" ${busy?'disabled':''}>${busy||'Dateien auswählen'}</button>${found?foundHtml():''}</div>`;
 const foundHtml=()=>`<div class="note"><b>Gefunden für ${esc(found.jahr)}</b> – bitte mit dem Original vergleichen:</div>${found.items.map((x,i)=>`<label><span>${esc(x.label)}<br><small>${esc(x.quelle)}</small></span><input type="checkbox" data-f="${i}" ${x.on?'checked':''} style="width:24px;height:24px;flex:none"><input id="fv${i}" value="${esc(x.wert)}"></label>`).join('')||'<div class="warn">Nichts Passendes erkannt.</div>'}<button class="btn" id="take">Ausgewählte übernehmen</button><button class="btn sec" id="drop">Verwerfen</button>`;
-const cloudCard=()=>`<div class="card"><h2>Google Drive</h2><label><span>Automatisches Auslesen (braucht Gemini-Schlüssel)</span><input type="checkbox" id="autoread" style="width:24px;height:24px;flex:none" ${cloud.auto?'checked':''}></label>${field('Web-App-Adresse (Apps Script)','g_url',esc(cloud.url||''),'url')}<label><span>Zugangscode</span><input id="g_token" type="password" autocomplete="off" value="${esc(cloud.token||'')}"></label><button class="btn" id="gsave">In Drive speichern</button><button class="btn sec" id="gload">Aus Drive laden</button><div class="note">Einmalig einrichten, siehe Anleitung.txt im Tool-Ordner. Adresse und Code bleiben nur in diesem Browser.</div></div>`;
+const cloudCard=()=>`<div class="card"><h2>Google Drive</h2><label><span>Automatisches Auslesen (braucht Gemini-Schlüssel)</span><input type="checkbox" id="autoread" style="width:24px;height:24px;flex:none" ${cloud.auto?'checked':''}></label>${field('Web-App-Adresse (Apps Script)','g_url',esc(cloud.url||''),'url')}<label><span>Zugangscode</span><input id="g_token" type="password" autocomplete="off" value="${esc(cloud.token||'')}"></label><div class="note">Mit Adresse und Code wird automatisch gesichert: alle Daten, die Zählertabelle und die Fotos.<br><b id="syncinfo">${syncText()}</b></div><button class="btn" id="gsave">Jetzt sichern</button><button class="btn sec" id="gload">Aus Drive laden</button><div class="note">Einmalig einrichten, siehe Anleitung.txt im Tool-Ordner. Adresse und Code bleiben nur in diesem Browser.</div></div>`;
 async function api(action,data){
  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(cloud.url||'')||!cloud.token)throw new Error('Erst Web-App-Adresse und Zugangscode in den Einstellungen eintragen');
  const res=await fetch(cloud.url,{method:'POST',body:JSON.stringify({token:cloud.token,action,...data})});const j=await res.json();if(!j.ok)throw new Error(j.error||'Fehler');return j}
@@ -210,23 +210,33 @@ function tableCsv(raw){
  const line=(z,date,v,x={})=>out.push([q(z[0]),q(z[1]),date,n(zwNum(v)*(/MWh/i.test(v)?.001:1)),/MWh/i.test(v)?'MWh':/m³/.test(v)?'m³':'kWh',x.diff==null?'':n(x.diff),x.diff==null?'':x.unit,x.days??'']);
  names.forEach(z=>{rows(z).forEach(e=>line(z,de(e.d),e.v,e));Object.entries(S.years).forEach(([y,t])=>{if(!iso(t.abd))(t.abl||[]).forEach(a=>{if(mkey(a)==mkey(z)&&a[2])line(z,'Jahr '+y,a[2])})})});
  return out}
-async function sendSheet(){sheetTimer=0;if(!cloud.url||!cloud.token)return;const rows=tableCsv(true);if(rows.length<2)return;const sig=JSON.stringify(rows);if(sig==cloud.sent)return;
- try{await api('tabelle',{rows,state:S});cloud.sent=sig;try{localStorage.setItem('nebenkosten-cloud',JSON.stringify(cloud))}catch(e){}toast('In Google Sheets eingetragen')}catch(e){toast('Sheets: '+e.message)}}
+let syncing=false,syncAgain=false;
+const store=()=>{try{localStorage.setItem('nebenkosten-cloud',JSON.stringify(cloud))}catch(e){}};
+const hasData=()=>(S.zw||[]).length||Object.values(S.years).some(y=>Object.values(y.end||{}).some(Boolean)||y.p.kost||y.p.ueb);
+async function sendSheet(){sheetTimer=0;if(!cloud.url||!cloud.token)return;if(syncing){syncAgain=true;return}syncing=true;let sent=0;
+ try{if(hasData()){const rows=tableCsv(true),sig=JSON.stringify(rows),all_=JSON.stringify(S);
+   if(rows.length>1&&sig!=cloud.sent){await api('tabelle',{rows,state:S});cloud.sent=sig;cloud.sentState=all_;sent++}
+   else if(all_!=cloud.sentState){await api('speichern',{state:S});cloud.sentState=all_;sent++}}
+  for(const f of[...fotos.values()].filter(f=>!f.up)){await api('foto',{name:(f.d+' '+f.name+' '+f.nummer).replace(/[^\p{L}\p{N} ._-]/gu,'')+' '+f.key.split('|').pop()+'.jpg',data:f.url.split(',')[1]});f.up=true;await fput(f);sent++}
+  if(sent){cloud.last=new Date().toLocaleString('de-DE');store();toast('Alles in Google Drive gesichert')}}
+ catch(e){store();toast('Drive: '+e.message)}
+ syncing=false;const n=$('syncinfo');if(n)n.textContent=syncText();if(syncAgain){syncAgain=false;autoSheet()}}
+const syncText=()=>{const n=[...fotos.values()].filter(f=>!f.up).length;return(cloud.last?'Zuletzt gesichert: '+cloud.last:'Noch nicht gesichert')+(n?` · ${n} Foto(s) noch nicht in Drive`:'')};
+window.addEventListener('online',()=>autoSheet());
 function saveTable(){const t=tableCsv();if(t.length<2)return toast('Noch keine Zählerstände vorhanden');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t.map(x=>x.join(';')).join('\r\n')],{type:'text/csv'}));a.download='Zaehlerstaende '+today()+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3);toast('Tabelle gespeichert, liegt in den Downloads')}
 const fotos=new Map();let camFor=null,viewKey='';
 const fdb=()=>new Promise((ok,no)=>{const q=indexedDB.open('nebenkosten-fotos',1);q.onupgradeneeded=()=>q.result.createObjectStore('f',{keyPath:'key'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
 async function fput(f,del){const db=await fdb();return new Promise((ok,no)=>{const t=db.transaction('f','readwrite');del?t.objectStore('f').delete(f.key):t.objectStore('f').put(f);t.oncomplete=()=>{db.close();ok()};t.onerror=t.onabort=()=>no(t.error)})}
-async function floadAll(){try{const db=await fdb();db.transaction('f').objectStore('f').getAll().onsuccess=e=>{db.close();e.target.result.forEach(f=>fotos.set(f.key,f));all()}}catch(e){}}
+async function floadAll(){try{const db=await fdb();db.transaction('f').objectStore('f').getAll().onsuccess=e=>{db.close();e.target.result.forEach(f=>fotos.set(f.key,f));all();autoSheet()}}catch(e){}}
 const shot=(z,y)=>[...fotos.values()].filter(f=>f.m==mkey(z)&&(!y||f.y==y)).sort((a,b)=>b.d.localeCompare(a.d));
 const thumb=f=>`<img src="${f.url}" data-view="${esc(f.key)}" alt="Foto ${esc(f.name)} ${de(f.d)}" style="width:52px;height:52px;object-fit:cover;border-radius:10px;cursor:pointer">`;
 const camRow=(j,ctx)=>{const list=ctx=='abl'?shot(ABL()[j],S.y):shot(ABL()[j]).slice(0,3);return`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"><button class="btn sec" data-cam="${j}" data-ctx="${ctx}" style="width:auto;margin:0;padding:0 16px;min-height:44px">Foto aufnehmen</button><span id="ft_${ctx}${j}" style="display:contents">${list.map(thumb).join('')}</span></div>`};
 async function takeShot(file){if(!file||!camFor)return;const{j,ctx}=camFor,z=ABL()[j];
  const d=(ctx=='zw'&&$('zwd')?.value)||(ctx=='abl'&&iso(ABD()))||today(),y=ctx=='abl'?S.y:d.slice(0,4);
  try{const p=await shrink(file),f={key:mkey(z)+'|'+y+'|'+d+'|'+Date.now(),m:mkey(z),name:z[0],nummer:z[1],y,d,url:p.url};
-  await fput(f);fotos.set(f.key,f);$('ft_'+ctx+j)?.insertAdjacentHTML('afterbegin',thumb(f));toast('Foto gespeichert');sendFoto(f)}
+  await fput(f);fotos.set(f.key,f);$('ft_'+ctx+j)?.insertAdjacentHTML('afterbegin',thumb(f));toast('Foto gespeichert');autoSheet()}
  catch(e){toast('Foto konnte nicht gespeichert werden')}}
-async function sendFoto(f){if(!cloud.url||!cloud.token)return;try{await api('foto',{name:(f.d+' '+f.name+' '+f.nummer).replace(/[^\p{L}\p{N} ._-]/gu,'')+'.jpg',data:f.url.split(',')[1]});toast('Foto in Google Drive abgelegt')}catch(e){toast('Drive: '+e.message)}}
 function viewShot(key){const f=fotos.get(key);if(!f)return;viewKey=key;closeShot();const o=document.createElement('div');o.id='viewer';o.style.cssText='position:fixed;inset:0;z-index:50;background:#000e;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:16px';o.innerHTML=`<div style="color:#fff;text-align:center">${esc(f.name)} · ${de(f.d)}</div><img src="${f.url}" alt="" style="max-width:100%;max-height:70vh;object-fit:contain"><button class="btn" id="vclose">Schließen</button><button class="btn sec" id="vdel">Foto löschen</button>`;document.body.append(o)}
 const closeShot=()=>$('viewer')?.remove();
 async function delShot(){const f=fotos.get(viewKey);closeShot();if(!f)return;await fput(f,true);fotos.delete(f.key);all();toast('Foto gelöscht',()=>{fput(f);fotos.set(f.key,f);all()})}
@@ -325,7 +335,7 @@ function replace(n,msg){const old=S;S=n;save();all();toast(msg,()=>{S=old;save()
 function toast(m,u){$('tm').textContent=m;$('undo').style.display=u?'':'none';back=u;$('toast').style.display='flex';clearTimeout(timer);timer=setTimeout(()=>$('toast').style.display='none',6000)}
 const copy=t=>{$('io').value=t;navigator.clipboard?.writeText(t).then(()=>toast('Kopiert'),()=>toast('Bitte aus dem Feld kopieren'))};
 document.addEventListener('input',e=>{const id=e.target.id,v=e.target.value,i=+id.slice(1);
- if(/^e\d$/.test(id))Y().end[i]=v;else if(/^a\d$/.test(id))(Y().start??=[])[i]=v;else if(/^m\d$/.test(id))S.m2[i]=v;else if(/^n\d$/.test(id))S.m2b[i]=v;else if(id=='vm')S.vm=v;else if(id.startsWith('g_')){cloud[id.slice(2)]=v.trim();try{localStorage.setItem('nebenkosten-cloud',JSON.stringify(cloud))}catch(e){}return}else if(id.startsWith('st_')){(S.st??={})[id.slice(3)]=v;stamm();stale=1}else if(id=='abd')Y().abd=v;else if(/^ab\d+_\d$/.test(id)){const[j,k]=id.slice(2).split('_');(Y().abl??=ABL())[j][k]=v}else if(id.startsWith('p_'))Y().p[id.slice(2)]=v;else return;save();out()});
+ if(/^e\d$/.test(id))Y().end[i]=v;else if(/^a\d$/.test(id))(Y().start??=[])[i]=v;else if(/^m\d$/.test(id))S.m2[i]=v;else if(/^n\d$/.test(id))S.m2b[i]=v;else if(id=='vm')S.vm=v;else if(id.startsWith('g_')){cloud[id.slice(2)]=v.trim();delete cloud.sent;delete cloud.sentState;try{localStorage.setItem('nebenkosten-cloud',JSON.stringify(cloud))}catch(e){}return}else if(id.startsWith('st_')){(S.st??={})[id.slice(3)]=v;stamm();stale=1}else if(id=='abd')Y().abd=v;else if(/^ab\d+_\d$/.test(id)){const[j,k]=id.slice(2).split('_');(Y().abl??=ABL())[j][k]=v}else if(id.startsWith('p_'))Y().p[id.slice(2)]=v;else return;save();out()});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(b.id=='shoot')return $('cam').click();
  if(b.id=='album')return $('gal').click();
@@ -342,7 +352,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(b.id=='pick')return $('docs').click();
  if(b.id=='take')return takeFound();
  if(b.id=='drop'){found=null;return inputs()}
- if(b.id=='gsave')return api('speichern',{state:S}).then(()=>toast('In Drive gespeichert')).catch(e=>toast(e.message));
+ if(b.id=='gsave'){if(!cloud.url||!cloud.token)return toast('Erst Web-App-Adresse und Zugangscode eintragen');cloud.sent=cloud.sentState='';return sendSheet()}
  if(b.id=='gload')return api('laden').then(j=>restore(JSON.stringify(j.state))).catch(e=>toast(e.message));
  if(b.id=='ablAdd'){(Y().abl??=ABL()).push(['','','']);save();return inputs()}
  if(b.id=='pdf'){document.body.classList.remove('pdoc');return print()}

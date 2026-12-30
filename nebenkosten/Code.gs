@@ -40,7 +40,12 @@ function speichern_(state) {
   if (!state || !state.years) throw new Error('Keine Daten');
   const it = ordner_().getFilesByName('stand.json');
   const text = JSON.stringify(state);
-  if (it.hasNext()) it.next().setContent(text);
+  if (it.hasNext()) {
+    const alt = it.next();
+    const name = 'sicherung-' + Utilities.formatDate(new Date(), 'Europe/Berlin', 'yyyy-MM-dd') + '.json';
+    if (!ordner_().getFilesByName(name).hasNext()) alt.makeCopy(name, ordner_());
+    alt.setContent(text);
+  }
   else ordner_().createFile('stand.json', text, 'application/json');
 }
 function laden_() {
