@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nebenkosten</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="claude:search" content="Programm zum Eintragen von Wärmezähler-Ständen je Wohnung und Jahr. Es berechnet Jahresverbrauch und Heizkosten mit Grund- und Verbrauchsanteil. Heizkostenabrechnung im hellen Karten-Stil fürs Handy.">
+<style>
+:root{--bg:#fafafa;--card:#fff;--tx:#161616;--mu:#737373;--ln:#e4e4e4;--ac:#0a84ff;--ok:#1faa59;--bad:#e5383b}
+:root[data-t=dark]{--bg:#000;--card:#161616;--tx:#f4f4f4;--mu:#a0a0a0;--ln:#2e2e2e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:16px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--tx);height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+body.out{font-size:19px;--mu:var(--tx);--ln:#888}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;min-height:44px}
+input,textarea{width:100%;min-height:44px;border:1px solid var(--ln);border-radius:12px;background:var(--bg);padding:8px 12px;text-align:right}
+textarea{text-align:left;height:90px;font-size:12px}
+header{display:flex;gap:12px;overflow-x:auto;padding:10px 12px;border-bottom:1px solid var(--ln);background:var(--card);flex:none}
+.st{flex:none;width:62px;text-align:center;font-size:12px;padding:0}
+.ri{width:58px;height:58px;margin:0 auto 3px;border-radius:50%;padding:3px;background:var(--ln)}
+.ri b{display:flex;width:100%;height:100%;border-radius:50%;background:var(--card);border:2px solid var(--card);align-items:center;justify-content:center;font-size:14px}
+.done .ri{background:var(--ok)}.done b{background:var(--ok);color:#fff}
+.half .ri{background:conic-gradient(var(--ok) 50%,var(--ln) 0)}
+.err .ri{background:var(--bad)}.err b{color:var(--bad)}
+main{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;min-height:0}
+section{flex:0 0 100%;min-width:0;scroll-snap-align:start;overflow-y:auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:18px;padding:14px;margin-bottom:12px;max-width:560px;margin-inline:auto}
+h2{font-size:16px;margin-bottom:8px;display:flex;justify-content:space-between;gap:8px}
+h2 span{color:var(--mu);font-weight:400;font-size:13px}
+label{display:grid;grid-template-columns:1fr 46%;align-items:center;gap:10px;margin-top:8px;font-size:14px}
+.r{display:flex;justify-content:space-between;gap:8px;padding:5px 0;font-size:14px}
+.r>span:first-child{color:var(--mu)}
+.big{font-size:26px;font-weight:700}
+.warn{color:var(--bad);font-size:13px;margin-top:8px}
+.note{color:var(--mu);font-size:13px;margin-top:8px}
+.btn{width:100%;border-radius:12px;background:var(--ac);color:#fff;font-weight:600;padding:0 14px}
+.btn.sec{background:var(--bg);color:var(--tx);border:1px solid var(--ln);margin-top:8px}
+.act{flex:none;padding:8px 12px;max-width:584px;width:100%;margin:0 auto}
+nav{flex:none;display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--ln);background:var(--card);padding-bottom:env(safe-area-inset-bottom)}
+nav button{font-size:11px;color:var(--mu);display:flex;flex-direction:column;align-items:center;padding:6px 0}
+nav button.on{color:var(--tx);font-weight:700}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.seg{display:flex;gap:6px;margin-top:6px}.seg button{flex:1;border:1px solid var(--ln);border-radius:12px}.seg .on{background:var(--tx);color:var(--card)}
+#toast{position:fixed;left:12px;right:12px;bottom:130px;background:#222;color:#fff;border-radius:12px;padding:6px 14px;display:none;justify-content:space-between;align-items:center}
+@media print{:root,:root[data-t=dark]{--bg:#fff;--card:#fff;--tx:#000;--mu:#444;--ln:#ccc}body{height:auto;display:block;overflow:visible;font-size:12px}header,nav,.act,#toast,#s0,#s1,#s4,#pdf,.sx{display:none!important}main{display:block;overflow:visible}section{overflow:visible;padding:0}.card{break-inside:avoid}#s3{break-before:page}}
+.doc{background:#fff;color:#111;border-radius:6px;font-size:11px;line-height:1.45;padding:14px;border:1px solid #ccc;margin:0 auto 12px;max-width:760px}
+.doc{--bg:#fff;--card:#fff;--tx:#000;--mu:#444;--ln:#999}.doc .sch h2{font-size:12px;margin:10px 0 4px}.doc .sch svg{display:block;max-width:420px;margin:0 auto;break-inside:avoid}.doc .sch .note{color:#444;font-size:10px}.doc h4{break-after:avoid}.doc tr{break-inside:avoid}@media print{.doc .pb{break-before:page}}
+.doc h3{font-size:15px;margin:12px 0 2px}.doc h4{font-size:12px;margin:12px 0 4px;border-bottom:2px solid #111;padding-bottom:2px}
+.doc table{table-layout:auto;overflow-wrap:anywhere;width:100%;border-collapse:collapse}.doc td,.doc th{border-bottom:1px solid #ddd;padding:3px 2px;text-align:right;vertical-align:top}.doc td:first-child,.doc th:first-child{text-align:left}.doc tr.sum td{font-weight:700;border-top:2px solid #111}
+.doc .hd{display:flex;justify-content:space-between;gap:10px;white-space:pre-line}
+@media print{body.pdoc main>section>*:not(.doc){display:none!important}body.pdoc #s3{display:none!important}body.pdoc .doc{border:0;padding:0;max-width:none;font-size:11px;break-after:page}body.pdoc .doc:last-child{break-after:auto}}
+@media print{body:not(.pdoc) .doc{display:none}}
+</style>
+</head>
+<body>
+<header id="stories"></header>
+<main id="main"><section id="s0"></section><section id="s1"></section><section id="s2"></section><section id="s3"></section><section id="s4"></section></main>
+<div class="act"><button class="btn" id="go">Weiter</button></div>
+<nav id="nav"></nav>
+<div id="toast"><span id="tm"></span><button id="undo" style="color:#6cb8ff">Rückgängig</button></div>
+<script>
+const F=[['EG','EG','',''],['1. OG','1OG','',''],['2. OG','2OG','',''],['3. OG','3OG','',''],['DG','DG','','']];
+const P=[['ueb','Verbrauch Übergabezähler (kWh)'],['kost','Fernwärmekosten gesamt (€)'],['as','Nebenkosten Heizung Haus 1, A+S (€)'],['gp','Grundkostenanteil (%)'],['zu','Zuschlag virtueller Zähler Haus 1 (kWh)'],['h2w','Summe Wohnungszähler Haus 2 (kWh)']];
+const PS=[['skost','Stromkosten Allgemeinzähler Haus 1 (€)'],['strom','Heizungsstrom (kWh), nur ohne Zählerstände'],['skost2','Stromkosten Allgemeinzähler Haus 2 (€)'],['a1','Heizungsstrom Anteil Haus 1'],['a2','Heizungsstrom Anteil Haus 2']];
+const F2=[['Wohnung 1',''],['Wohnung 2',''],['Wohnung 3',''],['Wohnung 4',''],['Wohnung 5',''],['Wohnung 6',''],['Wohnung 7',''],['Wohnung 8',''],['Wohnung 9',''],['Wohnung 10','']];
+const HELP={
+ueb:'Jahresverbrauch laut Rechnung der Versorger, nicht der Zählerstand. 1 MWh = 1000 kWh.',
+kost:'<b>Rein:</b> Grund-, Arbeits- und Messpreis aus den Versorger-Rechnungen des Jahres. <b>Raus:</b> Mahngebühren, Verzugszinsen, Kosten eines neuen Anschlusses.',
+as:'<b>Rein:</b> Wartung, Bedienung, Überwachung und Reinigung der Heizung, Miete oder Eichung der Wärmezähler, Rechnung eines Abrechnungsdienstes. <b>Raus:</b> Reparaturen, Ersatzteile, Kauf neuer Zähler, Verwaltung, eigene Arbeitszeit für die Abrechnung, Porto, Kontogebühren.',
+gp:'Anteil nach Wohnfläche, erlaubt sind 30 bis 50 %. Der Rest wird nach Verbrauch verteilt.',
+zu:'Verlust zwischen virtuellem Zähler und Wohnungen. Nur wenn Haus 1 virtuell ist.',
+h2w:'Summe der 10 Wohnungszähler. Dient nur der Verlustanzeige.',
+skost:'<b>Rein:</b> Jahresrechnung dieses Zählers mit Grund- und Arbeitspreis. <b>Raus:</b> Mahngebühren, Baustrom, Reparaturen, neue Lampen.',
+skost2:'Wie bei Haus 1, aber für den Zähler von Haus 2.',
+strom:'Nur eintragen, wenn keine Stände vom Heizungsstromzähler vorliegen.',
+a1:'Teil am Heizungsstrom, zum Beispiel nach Zahl der Pumpen: Haus 1 eine.',
+a2:'Haus 2 zwei Pumpen.'};
+const hint=k=>HELP[k]?`<div class="note" style="margin-top:4px">${HELP[k]}</div>`:'';
+const METER={b:'Allgemeinstrom Haus 2',w1:'Zähler Haus 1',w2:'Zähler Haus 2',a:'Allgemeinstrom Haus 1',h:'Heizungsstrom'};
+const base={a1:'1',a2:'1',zu:'0',gp:'30',ueb:'',kost:'',as:'',strom:'',h2w:'',skost:'',skost2:'',ba:'',be:'',mh2:'',vz0:'',vz1:'',vz2:'',vz3:'',vz4:'',m1:'v',m2:'v',w1a:'',w1e:'',w2a:'',w2e:'',aa:'',ae:'',ha:'',he:''};
+const yr=(end,p)=>({end,p:{...base,...p}});
+const DEF={y:String(new Date().getFullYear()-1),m2:F.map(f=>''),theme:'light',out:false,years:{[new Date().getFullYear()-1]:yr(['','','','',''],{})}};
+const KEY='nebenkosten-v1';let S=structuredClone(DEF);
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.years)S=s}catch(e){}
+Object.values(S.years).forEach(y=>y.p={...base,...y.p});
+S.m2b??=F2.map(f=>'');
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const num=v=>{v=String(v??'').trim().replace(/\s/g,'');if(!v)return NaN;if(v.includes(','))v=v.replace(/\./g,'').replace(',','.');return Number(v)};
+const fm=(x,d=0)=>Number.isFinite(x)?x.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
+const eur=x=>Number.isFinite(x)?fm(x,2)+' €':'–';
+const Y=()=>S.years[S.y];
+const start=i=>Y().start?.[i]||(S.years[S.y-1]?.end[i]??'');
+const prev=k=>S.years[S.y-1]?.p[k+'e']??'';
+const old=k=>Y().p[k+'a']||prev(k);
+const diff=k=>num(Y().p[k+'e'])-num(old(k));
+function calc(){
+ const p={};[...P,...PS].forEach(([k])=>p[k]=num(Y().p[k]));
+ const r1=Y().p.m1=='r',r2=Y().p.m2=='r';
+ const v=F.map((f,i)=>num(Y().end[i])-num(start(i)));
+ const sum=v.every(x=>x>=0)?v.reduce((a,b)=>a+b,0):NaN;
+ const pos=x=>x>=0?x:NaN;
+ const h1=r1?pos(diff('w1')):sum+p.zu;
+ const h2=r2?pos(diff('w2')):p.ueb-h1;
+ const fw1=p.kost*h1/(h1+h2);
+ const k1=fw1+p.as;
+ const ges=pos(diff('a'));
+ const hz=Number.isFinite(diff('h'))?pos(diff('h')):p.strom;
+ const preis=p.skost/ges,hk=hz*preis;
+ const q=p.a1/(p.a1+p.a2);
+ const m=S.m2.map(num),mt=m.reduce((a,b)=>a+b,0);
+ const g=k1*p.gp/100,vb=k1-g;
+ const fl=F.map((f,i)=>({v:v[i],g:g*m[i]/mt,vk:vb*v[i]/sum}));
+ const need=['kost','as','gp',...(r1?[]:['zu']),...(r1&&r2?[]:['ueb'])];
+ const miss=P.filter(([k])=>need.includes(k)&&!Number.isFinite(p[k])).map(x=>x[1]);
+ if(r1&&!Number.isFinite(h1))miss.push('Stände Zähler Haus 1');
+ if(r2&&!Number.isFinite(h2))miss.push('Stände Zähler Haus 2');
+ const bg=hk*q*p.gp/100,bv=hk*q-bg;
+ fl.forEach((x,i)=>{x.bs=bg*m[i]/mt+bv*v[i]/sum;x.al=(p.skost-hk)*m[i]/mt;x.tot=x.g+x.vk+x.bs+x.al;x.vz=num(Y().p['vz'+i]);x.saldo=x.tot-x.vz});
+ return{p,r1,r2,v,sum,h1,h2,fw1,k1,fl,miss,ges,hz,preis,hk,rk:p.skost-hk,q,rest:p.kost-fw1,
+  l1:h1-sum,l2:h2-p.h2w,lm:p.ueb-h1-h2}}
+const field=(label,key,val,mode='decimal')=>`<label><span>${label}</span><input id="${key}" inputmode="${mode}" value="${String(val).replace(/"/g,'&quot;')}"></label>`;
+const pair=k=>field('Stand 31.12.'+(S.y-1),'p_'+k+'a',old(k)??'')+field('Stand 31.12.'+S.y,'p_'+k+'e',Y().p[k+'e']);
+function houses(){return[1,2].map(n=>{const m=Y().p['m'+n];return`<div class="card"><h2>${METER['w'+n]}</h2><div class="seg">${[['v','Virtuell'],['r','Reell']].map(o=>`<button data-m="${n}${o[0]}" class="${m==o[0]?'on':''}">${o[1]}</button>`).join('')}</div>${m=='r'?pair('w'+n):''}<div id="w${n}"></div></div>`}).join('')+
+ ['a','h','b'].map(k=>`<div class="card"><h2>${METER[k]}</h2>${pair(k)}<div id="s_${k}"></div></div>`).join('')+ablCard()}
+const DF={a1:'Haus 1',a2:'Haus 2',n1:F.map(f=>f[0]),nr1:F.map(f=>''),n2:F2.map(f=>f[0]),a:'',h:'',b:'',w1:'',w2:'',ue:''};
+const ST=k=>S.st?.[k]??DF[k];
+function stamm(){F.forEach((f,i)=>{const n=S.st?.['n1_'+i];f[0]=esc(n??DF.n1[i]);f[1]=esc(n??['EG','1OG','2OG','3OG','DG'][i]);f[2]=esc(S.st?.['nr1_'+i]??DF.nr1[i])});
+ F2.forEach((f,i)=>f[0]=esc(S.st?.['n2_'+i]??DF.n2[i]));METER.a='Allgemeinstrom Haus 1'+(ST('a')?' · '+esc(ST('a')):'')}
+const ABL=()=>Y().abl??[];
+const ABD=()=>Y().abd??'';
+const stField=(l,k,d)=>field(l,'st_'+k,S.st?.[k]??d,'text');
+const stCard=()=>`<div class="card"><h2>Stammdaten ändern</h2>${stField('Adresse Haus 1','a1',DF.a1)}${stField('Adresse Haus 2','a2',DF.a2)}${F.map((f,i)=>stField('Haus 1, Wohnung '+(i+1),'n1_'+i,DF.n1[i])+stField('Zählernummer Wohnung '+(i+1),'nr1_'+i,DF.nr1[i])).join('')}${F2.map((f,i)=>stField('Haus 2, Wohnung '+(i+1),'n2_'+i,DF.n2[i])).join('')}${[['a','Nummer Allgemeinzähler Haus 1'],['h','Nummer Heizungsstromzähler'],['b','Nummer Allgemeinzähler Haus 2'],['w1','Nummer Wärmezähler Haus 1'],['w2','Nummer Wärmezähler Haus 2'],['ue','Nummer Übergabezähler']].map(([k,l])=>stField(l,k,DF[k])).join('')}</div>`;
+const ablCard=()=>`<div class="card"><h2>Ableseprotokoll ${S.y}</h2>${field('Ablesedatum','abd',esc(ABD()),'text')}${ABL().map((z,j)=>`<div style="border-top:1px solid var(--ln);margin-top:8px">${field('Zähler','ab'+j+'_0',z[0],'text')}${field('Nummer','ab'+j+'_1',z[1],'text')}${field('Stand mit Einheit','ab'+j+'_2',z[2],'text')}</div>`).join('')}<button class="btn sec" id="ablAdd">Zeile hinzufügen</button><div class="note">Eine Zeile verschwindet aus dem PDF, wenn du alle drei Felder leerst.</div></div>`;
+let cloud={};try{cloud=JSON.parse(localStorage.getItem('nebenkosten-cloud'))||{}}catch(e){}
+let found=null,busy='';
+const upCard=()=>`<div class="card"><h2>Abrechnung hochladen</h2><div class="note">PDF oder Fotos der Abrechnungen und Rechnungen. Die Werte werden gelesen, du prüfst sie vor dem Übernehmen.</div><input type="file" id="docs" accept="application/pdf,image/*" multiple hidden><button class="btn" id="pick" ${busy?'disabled':''}>${busy||'Dateien auswählen'}</button>${found?foundHtml():''}</div>`;
+const foundHtml=()=>`<div class="note"><b>Gefunden für ${esc(found.jahr)}</b> – bitte mit dem Original vergleichen:</div>${found.items.map((x,i)=>`<label><span>${esc(x.label)}<br><small>${esc(x.quelle)}</small></span><input type="checkbox" data-f="${i}" ${x.on?'checked':''} style="width:24px;height:24px;flex:none"><input id="fv${i}" value="${esc(x.wert)}"></label>`).join('')||'<div class="warn">Nichts Passendes erkannt.</div>'}<button class="btn" id="take">Ausgewählte übernehmen</button><button class="btn sec" id="drop">Verwerfen</button>`;
+const cloudCard=()=>`<div class="card"><h2>Google Drive</h2>${field('Web-App-Adresse (Apps Script)','g_url',esc(cloud.url||''),'url')}<label><span>Zugangscode</span><input id="g_token" type="password" autocomplete="off" value="${esc(cloud.token||'')}"></label><button class="btn" id="gsave">In Drive speichern</button><button class="btn sec" id="gload">Aus Drive laden</button><div class="note">Einmalig einrichten, siehe Anleitung.txt im Tool-Ordner. Adresse und Code bleiben nur in diesem Browser.</div></div>`;
+async function api(action,data){
+ if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(cloud.url||'')||!cloud.token)throw new Error('Erst Web-App-Adresse und Zugangscode in den Einstellungen eintragen');
+ const res=await fetch(cloud.url,{method:'POST',body:JSON.stringify({token:cloud.token,action,...data})});const j=await res.json();if(!j.ok)throw new Error(j.error||'Fehler');return j}
+const b64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok({name:f.name,mime:f.type||'application/pdf',data:r.result.split(',')[1]});r.onerror=no;r.readAsDataURL(f)});
+const KOSTEN={ueb:'Verbrauch Übergabezähler (kWh)',kost:'Fernwärmekosten (€)',as:'Nebenkosten Heizung (€)',skost:'Stromkosten Haus 1 (€)',skost2:'Stromkosten Haus 2 (€)',strom:'Heizungsstrom (kWh)'};
+const zahl=v=>Number.isFinite(v)?String(v).replace('.',','):'';
+function toItems(d){
+ const it=[],add=(label,wert,quelle,ziel)=>{if(wert!==''&&wert!=null)it.push({label,wert:String(wert),quelle:quelle||'',ziel,on:true})};
+ Object.entries(KOSTEN).forEach(([k,l])=>add(l,zahl(d[k]),d.quellen?.[k],['p',k]));
+ (d.zaehler||[]).forEach(z=>{const i=F.findIndex((f,j)=>f[2]&&f[2]===esc(String(z.nummer)));if(i<0)return;add('Stand alt '+F[i][0],zahl(z.alt),'Zähler '+z.nummer,['a',i]);add('Stand neu '+F[i][0],zahl(z.neu),'Zähler '+z.nummer,['e',i])});
+ (d.positionen||[]).forEach(p=>add('Position: '+p.name,zahl(p.gesamt),'Schlüssel: '+(p.schluessel||'–')+(Number.isFinite(p.anteil)?', Anteil '+zahl(p.anteil)+' €':''),['pos',p]));
+ return{jahr:String(d.jahr||S.y),items:it}}
+async function readDocs(files){
+ if(!files.length)return;busy='Wird gelesen …';inputs();
+ try{if([...files].reduce((a,f)=>a+f.size,0)>15e6)throw new Error('Dateien zusammen über 15 MB, bitte einzeln hochladen');
+  found=toItems((await api('lesen',{files:await Promise.all([...files].map(b64))})).daten)}catch(e){toast(e.message)}
+ busy='';inputs()}
+function takeFound(){
+ const y=found.jahr;if(!/^20\d\d$/.test(y))return toast('Jahr nicht erkannt');
+ const old=structuredClone(S);S.years[y]??=yr(['','','','',''],{});S.y=y;const t=S.years[y];
+ found.items.forEach((x,i)=>{if(!x.on)return;const v=$('fv'+i).value,[art,k]=x.ziel;
+  if(art=='p')t.p[k]=v;else if(art=='e')t.end[k]=v;else if(art=='a')(t.start??=[])[k]=v;else{t.pos=(t.pos||[]).filter(z=>z[0]!==k.name);t.pos.push([String(k.name),v,String(k.schluessel||''),zahl(k.anteil)])}});
+ found=null;save();all();toast('Werte übernommen',()=>{S=old;save();all()})}
+const posTable=()=>{const p=Y().pos||[];return p.length?`<h4>Kostenpositionen laut Abrechnung</h4><table><tr><th>Position</th><th>Gesamt €</th><th>Schlüssel</th><th>Anteil €</th></tr>${p.map(z=>`<tr>${z.map(c=>`<td>${esc(c)||'–'}</td>`).join('')}</tr>`).join('')}</table>`:''};
+function inputs(){stamm();
+ $('s0').innerHTML=`<div class="card"><h2>Abrechnungsjahr</h2><div class="seg" style="flex-wrap:wrap">${Object.keys(S.years).sort().map(y=>`<button data-y="${y}" class="${y==S.y?'on':''}">${y}</button>`).join('')}<button id="add">Neues Jahr</button></div></div>`+
+ F.map((f,i)=>`<div class="card" id="c${i}"><h2>${f[0]} <span>Zähler ${f[2]}</span></h2>${field('Stand 31.12.'+(S.y-1),'a'+i,start(i))}${field('Stand 31.12.'+S.y,'e'+i,Y().end[i])}<div id="v${i}"></div></div>`).join('')+houses();
+ $('s1').innerHTML=upCard()+`<div class="card"><h2>Kosten und Verbrauch ${S.y}</h2>${P.map(([k,l])=>field(l,'p_'+k,Y().p[k])+hint(k)).join('')}</div><div class="card"><h2>Strom ${S.y}</h2>${PS.map(([k,l])=>field(l,'p_'+k,Y().p[k])+hint(k)).join('')}<div class="note">Der Heizungsstrom ist Betriebsstrom: eigene Zeile, verteilt wie die Heizkosten. Der übrige Strom dieses Zählers wird nur auf Haus 1 nach Wohnfläche verteilt. Haus 2 hat einen eigenen Allgemeinstromzähler.</div></div><div class="card"><h2>Vorauszahlungen Haus 2 ${S.y} (€ im Jahr)</h2>${F2.map((f,i)=>field(f[0],'p_wz'+i,Y().p['wz'+i]??'')).join('')}</div><div class="card"><h2>Vorauszahlungen Haus 1 ${S.y} (€ im Jahr)</h2>${F.map((f,i)=>field(f[0],'p_vz'+i,Y().p['vz'+i])).join('')}</div><div class="card"><h2>Wohnfläche Haus 2 (m²)</h2>${F2.map((f,i)=>field(f[0],'n'+i,S.m2b[i])).join('')}</div><div class="card"><h2>Wohnfläche Haus 1 (m²)</h2>${F.map((f,i)=>field(f[0],'m'+i,S.m2[i])).join('')}</div>`;
+ $('s4').innerHTML=cloudCard()+stCard()+`<div class="card"><h2>Vor dem Versenden prüfen</h2>${['Frist: Abrechnung '+S.y+' muss bis 31.12.'+(+S.y+1)+' beim Mieter sein','CO₂-Kostenaufteilung mit den Angaben der Versorger ausweisen (noch nicht im Programm)','Pflichtangaben nach § 6a HeizkostenV: Energiemix, Emissionen, Vorjahresvergleich (noch nicht im Programm)','Warmwasser zentral? Dann nach § 9 HeizkostenV trennen (noch nicht im Programm)','Verteilerschlüssel im Mietvertrag prüfen','Zähler bis 31.12.2026 auf Fernauslesung umrüsten','Name, Wohnung, Zeitraum und Vorauszahlungen angeben'].map(t=>`<div class="note">• ${t}</div>`).join('')}</div><div class="card"><h2>Darstellung</h2><div class="seg">${[['light','Hell'],['dark','Dunkel'],['system','System']].map(t=>`<button data-th="${t[0]}" class="${S.theme==t[0]?'on':''}">${t[1]}</button>`).join('')}</div><button class="btn sec" id="out">Draußen-Modus: ${S.out?'an':'aus'}</button></div>
+ <div class="card"><h2>Speichern und übertragen</h2>${self===top?'<button class="btn" id="save">Alles als Datei speichern</button>':''}<button class="btn sec" id="open">Datei laden</button><input type="file" id="file" accept=".json,application/json,text/plain" hidden><div class="note">Für ein anderes Gerät: Datei speichern, hinschicken und dort mit „Datei laden“ öffnen. Die Geräte gleichen sich nicht von selbst ab.</div></div>
+ <div class="card"><h2>Ohne Datei</h2><button class="btn sec" id="bak">Sicherung als Text kopieren</button><textarea id="io" placeholder="Sicherung hier einfügen" style="margin-top:8px"></textarea><button class="btn sec" id="imp">Text laden</button><button class="btn sec" id="csv">Ergebnis ${S.y} für Excel kopieren</button></div>
+ <div class="card"><h2>Zurücksetzen</h2><button class="btn sec" id="del">Jahr ${S.y} löschen</button><button class="btn sec" id="wipe" style="color:var(--bad)">Alle Eingaben löschen</button><div class="note">Wohnflächen bleiben beim Löschen erhalten.</div></div>
+ <div class="card note">Nebenkosten, Version 1.0. Die Daten bleiben in diesem Browser gespeichert.</div>`}
+function out(){
+ const c=calc();schema();
+ $('stories').innerHTML=F.map((f,i)=>{const a=num(start(i)),e=num(Y().end[i]);const cl=e<a?'err':Number.isFinite(e-a)?'done':(Number.isFinite(a)||Number.isFinite(e))?'half':'';return`<button class="st ${cl}" data-f="${i}"><div class="ri"><b>${cl=='err'?'⚠&#xFE0E;':f[1]}</b></div>${f[0]}</button>`}).join('');
+ F.forEach((f,i)=>{const e=$('v'+i);if(e)e.innerHTML=c.v[i]<0?'<div class="warn">Neuer Stand ist kleiner als der alte.</div>':`<div class="r"><span>Verbrauch ${S.y}</span><b>${fm(c.v[i])} kWh</b></div>`});
+ const row=(a,b)=>`<div class="r"><span>${a}</span><b>${b}</b></div>`;
+ [1,2].forEach(n=>{const real=c['r'+n];$('w'+n).innerHTML=row((real?'Verbrauch':'Berechnet')+' '+S.y,fm(c['h'+n])+' kWh')+(real?'':`<div class="note">${n==1?'Wohnungszähler plus Zuschlag':'Übergabezähler minus Haus 1'}</div>`)});
+ $('s_b').innerHTML=row('Verbrauch '+S.y,fm(diff('b'))+' kWh');$('s_a').innerHTML=row('Verbrauch '+S.y,fm(c.ges)+' kWh');$('s_h').innerHTML=row('Verbrauch '+S.y,fm(c.hz)+' kWh');
+ $('s2').innerHTML=abrechnung(c)+stromHTML(c)+`<div class="card"><h2>Jahresverbrauch ${S.y}</h2><div class="big">${fm(c.sum)} kWh</div><div class="note">Heizkosten Haus 1</div><div class="big">${eur(c.k1)}</div>${row('Strom Heizung Haus 1',eur(c.hk*c.q))}${row('Allgemeinstrom Haus 1',eur(c.rk))}${row('Kosten gesamt','<span class="big">'+eur(c.k1+c.hk*c.q+c.rk)+'</span>')}${c.miss.length?`<div class="warn">Es fehlt: ${c.miss.join(', ')}</div>`:''}${c.h2<0?'<div class="warn">Übergabezähler ist kleiner als der Verbrauch von Haus 1.</div>':''}</div>`+
+ `<div class="card"><h2>Kosten je Wohnung ${S.y}</h2><table style="width:100%;border-collapse:collapse;font-size:13px;text-align:right"><tr style="color:var(--mu)"><th style="text-align:left">Wohnung</th><th>Heizung</th><th>Strom</th><th>Gesamt</th></tr>${F.map((f,i)=>{const x=c.fl[i];return`<tr style="border-top:1px solid var(--ln)"><td style="text-align:left;padding:8px 0">${f[0]}</td><td>${eur(x.g+x.vk)}</td><td>${eur(x.bs+x.al)}</td><td><b>${eur(x.tot)}</b></td></tr>`}).join('')}</table>${Number.isFinite(c.fl[0].bs+c.fl[0].al)?'':'<div class="warn">Es fehlen Stromkosten oder Zählerstände.</div>'}</div>`+
+ F.map((f,i)=>{const x=c.fl[i];return`<div class="card"><h2>${f[0]} <span>${fm(x.v)} kWh</span></h2>${row('Grundkosten (m²)',eur(x.g))}${row('Verbrauchskosten',eur(x.vk))}${row('Heizkosten','<b>'+eur(x.g+x.vk)+'</b>')}${row('Betriebsstrom Heizung',eur(x.bs))}${row('Allgemeinstrom (m²)',eur(x.al))}${row('Strom zusammen',eur(x.bs+x.al))}${row('Gesamt','<span class="big">'+eur(x.tot)+'</span>')}${Number.isFinite(x.vz)?row('Vorauszahlungen',eur(x.vz))+row(x.saldo>0?'Nachzahlung':'Guthaben',eur(Math.abs(x.saldo))):''}${Number.isFinite(x.tot)?'':'<div class="warn">Gesamt fehlt: Stromkosten und Stromstände eintragen.</div>'}</div>`}).join('')+
+ `<div class="card"><h2>Rechenweg</h2>${row('Haus 1 ('+(c.r1?'reell':'virtuell')+')',fm(c.h1)+' kWh')}${row('Haus 2 ('+(c.r2?'reell':'virtuell')+')',fm(c.h2)+' kWh')}${row('Fernwärme Haus 1',eur(c.fw1))}${row('Fernwärme Haus 2',eur(c.rest))}${row('A+S',eur(c.p.as))}</div>`+
+ `<div class="card"><h2>Strom ${S.y} <span>Zähler Haus 1</span></h2>${row('Kosten dieses Zählers',eur(c.p.skost))}${row('Gesamtverbrauch',fm(c.ges)+' kWh')}${row('Heizungsstrom',fm(c.hz)+' kWh · '+eur(c.hk))}${row('davon Haus 1',eur(c.hk*c.q))}${row('davon Haus 2',eur(c.hk*(1-c.q)))}${row('Allgemeinstrom Haus 1',fm(c.ges-c.hz)+' kWh · '+eur(c.rk))}${c.hz>c.ges?'<div class="warn">Heizungsstrom ist größer als der Gesamtverbrauch.</div>':''}</div>`}
+function box(x,y,w,h,title,sub,o={}){const cx=x+w/2;return`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" style="fill:var(--card);stroke:${o.c||'var(--mu)'};stroke-width:1.5${o.d?';stroke-dasharray:5 3':''}"/><text x="${cx}" y="${y+(sub?h/2-4:h/2+5)}" text-anchor="middle" style="font-size:13px;font-weight:700;fill:${o.c||'var(--tx)'}">${title}</text>${sub?`<text x="${cx}" y="${y+h/2+13}" text-anchor="middle" style="font-size:12px;fill:var(--mu)">${sub}</text>`:''}`}
+const line=d=>`<path d="${d}" style="fill:none;stroke:var(--mu);stroke-width:2"/>`;
+function stromHTML(c){
+ const m=S.m2b.map(num),mt=m.reduce((a,b)=>a+b,0),hz2=c.hk*(1-c.q),al2=c.p.skost2,hz1=c.hk*c.q;
+ const row=(a,b)=>`<div class="r"><span>${a}</span><b>${b}</b></div>`;
+ const tab=rows=>`<table style="width:100%;border-collapse:collapse;font-size:13px;text-align:right"><tr style="color:var(--mu)"><th style="text-align:left">Wohnung</th><th>Heizung</th><th>Allgemein</th><th>Summe</th></tr>${rows.map(x=>`<tr style="border-top:1px solid var(--ln)"><td style="text-align:left;padding:8px 0">${x[0]}</td><td>${eur(x[1])}</td><td>${eur(x[2])}</td><td><b>${eur(x[1]+x[2])}</b></td></tr>`).join('')}</table>`;
+ const house=(n,hz,al)=>row('Haus '+n+' Heizungsstrom',eur(hz))+row('Haus '+n+' Allgemeinstrom',eur(al))+row('Haus '+n+' Strom gesamt','<b>'+eur(hz+al)+'</b>');
+ return`<div class="card"><h2>Strom je Haus ${S.y}</h2>${house(1,hz1,c.rk)}${house(2,hz2,al2)}${row('Beide Häuser','<span class="big">'+eur(hz1+c.rk+hz2+al2)+'</span>')}</div>
+ <div class="card"><h2>Strom Haus 1 je Wohnung</h2>${tab(F.map((f,i)=>[f[0],c.fl[i].bs,c.fl[i].al]))}</div>
+ <div class="card"><h2>Strom Haus 2 je Wohnung</h2>${tab(F2.map((f,i)=>[f[0],hz2*m[i]/mt,al2*m[i]/mt]))}<div class="note">Vorläufig: In Haus 2 ist alles nach Wohnfläche verteilt. Der Heizungsstrom muss wie die Heizkosten auch nach Verbrauch verteilt werden, dafür fehlen die Zählerstände der Wohnungen.</div></div>`}
+function schema(){
+ const c=calc(),p=c.p,k=x=>fm(x)+' kWh';
+ const pc=(a,b)=>Number.isFinite(a/b)?fm(a/b*100,1)+' %':'–';
+ const red={c:'var(--bad)'};
+ const kind=r=>r?'reell':'virtuell';
+ let g=box(75,8,210,52,'WMZ Übergabe Versorger',k(p.ueb))+line('M180 60V82M92 144V82H268V144')+
+ box(75,86,210,46,'Verlust Haupt → Häuser',k(c.lm)+' · '+pc(c.lm,p.ueb),red)+
+ box(8,144,168,52,'WMZ Haus 1',k(c.h1),{d:!c.r1})+box(184,144,168,52,'WMZ Haus 2',k(c.h2),{d:!c.r2})+
+ `<text x="92" y="212" text-anchor="middle" style="font-size:12px;fill:var(--mu)">${kind(c.r1)}</text><text x="268" y="212" text-anchor="middle" style="font-size:12px;fill:var(--mu)">${kind(c.r2)}</text>`+
+ box(8,224,168,52,'Verlust Strang 1',k(c.l1)+' · '+pc(c.l1,c.h1),red)+box(184,224,168,52,'Verlust Strang 2',k(c.l2)+' · '+pc(c.l2,c.h2),red)+
+ line('M16 196V224M268 196V224M268 276V296M16 276V'+(317+4*50));
+ F.forEach((f,i)=>{const y=296+i*50;g+=line(`M16 ${y+21}H24`)+box(24,y,152,42,f[1]+' · '+f[2],k(c.v[i])+' · '+(Number.isFinite(c.fl[i].tot)?eur(c.fl[i].tot):eur(c.fl[i].g+c.fl[i].vk)+'*'))});
+ g+=box(184,296,168,242,'10 Wohnungszähler',k(p.h2w));
+ let e=box(75,8,210,52,'Allgemeinzähler Haus 1',k(c.ges)+' · '+eur(p.skost))+line('M180 60V78M92 100V78H268V100')+box(8,100,168,52,'Heizungsstrom',k(c.hz)+' · '+eur(c.hk))+box(184,100,168,52,'Allgemein Haus 1',k(c.ges-c.hz)+' · '+eur(c.rk));
+ const svg=(h,t,b)=>`<svg viewBox="0 0 360 ${h}" role="img" aria-label="${t}" style="width:100%;height:auto">${b}</svg>`;
+ $('s3').innerHTML=`<div class="card"><h2>Wärme ${S.y}</h2>${svg(546,'Verschaltung der Wärmezähler mit Verlusten',g)}<div class="note">€ je Wohnung: Heizung und Strom zusammen, mit * nur Heizung.</div><div class="note">Gestrichelt: virtueller Zähler.${c.r2?'':' Haus 2 ist der Rest, daher ist der Verlust zwischen Haupt- und Hauszählern rechnerisch 0.'}${c.r1?'':' Der Strangverlust 1 entspricht dem eingetragenen Zuschlag.'}</div></div><div class="card"><h2>Strom ${S.y} <span>separat</span></h2>${svg(160,'Aufteilung des Stroms Haus 1',e)}</div>`+stromHTML(c).replace(/class="card"/g,'class="card sx"')}
+function all(){const t=S.theme=='system'?(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'):S.theme;document.documentElement.dataset.t=t;document.body.classList.toggle('out',S.out);inputs();out()}
+const I=['M4 4h16v16H4zM8 9h8M8 14h5','M17 6a7 7 0 1 0 0 12M4 10h9M4 14h8','M5 20V11M12 20V4M19 20v-6','M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4','M4 7h16M4 17h16M9 4v6M15 14v6'];
+$('nav').innerHTML=['Zähler','Kosten','Ergebnis','Schema','Einstellungen'].map((n,i)=>`<button data-p="${i}" class="${i?'':'on'}"><svg viewBox="0 0 24 24"><path d="${I[i]}"/></svg>${n}</button>`).join('');
+let page=0,stale=0;
+const show=i=>$('main').scrollTo({left:i*$('main').clientWidth,behavior:'smooth'});
+function mark(i){page=i;if(stale){stale=0;inputs();out()}document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('on',i==j));$('go').parentNode.style.display=i<2?'':'none';$('go').textContent=i?'Ergebnis anzeigen':'Weiter zu den Kosten'}
+$('main').addEventListener('scroll',()=>{const i=Math.round($('main').scrollLeft/$('main').clientWidth);if(i!=page)mark(i)});
+let back,timer,flat=0;
+const esc=t=>String(t??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+function doc(c){
+ const p=c.p,m=S.m2b.map(num),mt=m.reduce((a,b)=>a+b,0),heat2=p.kost-c.fw1,hs2=c.hk*(1-c.q),al2=p.skost2;
+ const tab=(h,rows)=>`<table><tr>${h.map(t=>`<th>${t}</th>`).join('')}</tr>${rows.map(r=>`<tr class="${r.sum?'sum':''}">${r.map(t=>`<td>${t}</td>`).join('')}</tr>`).join('')}</table>`;
+ const sm=r=>Object.assign(r,{sum:1}),add=a=>a.reduce((x,y)=>x+y,0);
+ const h1=F.map((f,i)=>{const x=c.fl[i];return{n:f[0],v:[x.g+x.vk,x.bs,x.al,x.tot,x.vz,x.saldo]}});
+ const h2=F2.map((f,i)=>{const sh=m[i]/mt,vz=num(Y().p['wz'+i]),t=(heat2+hs2+al2)*sh;return{n:f[0],v:[heat2*sh,hs2*sh,al2*sh,t,vz,t-vz]}});
+ const flats=l=>tab(['Wohnung','Heizung','Heizungsstrom','Allgemeinstrom','Gesamt','Voraus­zahlung','Nachzahlung (+) / Guthaben (−)'],[...l.map(r=>[r.n,...r.v.map(eur)]),sm(['Summe',...[0,1,2,3,4,5].map(k=>eur(add(l.map(r=>r.v[k]))))])]);
+ return`<div class="doc"><h3>Kostenübersicht Heizung und Strom ${S.y}</h3><div>${esc(ST('a1'))} · ${esc(ST('a2'))} · 01.01.${S.y} bis 31.12.${S.y} · Stand ${new Date().toLocaleDateString('de-DE')}</div>
+ <h4>Gesamtkosten</h4>${tab(['Kostenart','Haus 1','Haus 2','Zusammen'],[['Fernwärme',eur(c.fw1),eur(heat2),eur(p.kost)],['Nebenkosten der Heizung',eur(p.as),'–',eur(p.as)],['Heizungsstrom',eur(c.hk*c.q),eur(hs2),eur(c.hk)],['Allgemeinstrom',eur(c.rk),eur(al2),eur(c.rk+al2)],sm(['Summe',eur(c.k1+p.skost),eur(heat2+hs2+al2),eur(c.k1+p.skost+heat2+hs2+al2)])])}
+ <h4>Haus 1 je Wohnung</h4>${flats(h1)}
+ <h4>Haus 2 je Wohnung</h4>${flats(h2)}
+ <div style="margin-top:8px">Haus 2 ist nur nach Wohnfläche verteilt, weil die Zählerstände der Wohnungen fehlen. Ein Strich bedeutet: Wert noch nicht eingetragen.</div>
+ ${posTable()}
+ <h4 class="pb">Zähler und Verbräuche</h4>${tab(['Zähler','Nummer','Stand alt','Stand neu','Verbrauch kWh'],[...F.map((f,i)=>['Wärme Haus 1 '+f[0],f[2],fm(num(start(i))),fm(num(Y().end[i])),fm(c.v[i])]),sm(['Summe Wohnungen Haus 1','','','',fm(c.sum)]),
+ ...[['a','Allgemeinstrom Haus 1',esc(ST('a'))],['h','Heizungsstrom',esc(ST('h'))],['b','Allgemeinstrom Haus 2',esc(ST('b'))],['w1','Wärmezähler Haus 1',esc(ST('w1'))],['w2','Wärmezähler Haus 2',esc(ST('w2'))]].map(([k,n,nr])=>[n,nr,fm(num(old(k)),k=='h'?2:0),fm(num(Y().p[k+'e']),k=='h'?2:0),fm(diff(k))]),
+ ['Übergabezähler Versorger',esc(ST('ue')),'–','–',fm(p.ueb)],['10 Wohnungszähler Haus 2 (Summe)','–','–','–',fm(p.h2w)]])}
+ ${ABL().some(z=>z.join(''))?`<h4>Ablesung${ABD()?' am '+esc(ABD()):''} laut Protokoll</h4>${tab(['Zähler','Nummer','Stand'],ABL().filter(z=>z.join('')).map(z=>z.map(esc)))}`:''}
+ <h4>Wohnflächen und Verteilerschlüssel</h4>${tab(['Wohnung','Wohnfläche m²','Anteil am Haus'],[...F.map((f,i)=>{const a=S.m2.map(num);return['Haus 1 '+f[0],fm(a[i],2),fm(a[i]/add(a)*100,1)+' %']}),...F2.map((f,i)=>['Haus 2 '+f[0],fm(m[i],2),fm(m[i]/mt*100,1)+' %'])])}
+ <div style="margin-top:6px">Heizkosten Haus 1: ${fm(p.gp)} % nach Wohnfläche, ${fm(100-p.gp)} % nach Verbrauch. Heizungsstrom Haus 1 zu Haus 2: ${fm(p.a1)} : ${fm(p.a2)}. Allgemeinstrom nach Wohnfläche. Haus 2 derzeit vollständig nach Wohnfläche.</div>
+ <h4 class="pb">Schema und Energiefluss</h4><div class="sch"></div></div>`}
+function abrechnung(c){
+ return`<div class="card"><h2>Gesamtübersicht</h2>${self===top?'<button class="btn" id="pdoc">Kostenübersicht als PDF</button>':'<div class="note">PDF geht nur in der heruntergeladenen HTML-Datei.</div>'}</div>${doc(c)}`}
+function restore(text){try{const n=JSON.parse(text);if(!n.years||!n.years[n.y]||!Array.isArray(n.m2)||!Object.values(n.years).every(y=>Array.isArray(y.end)&&y.p))throw 0;
+ Object.values(n.years).forEach(y=>y.p={...base,...y.p});n.m2b??=S.m2b;replace(n,'Daten geladen')}catch(x){toast('Keine gültige Sicherung')}}
+function replace(n,msg){const old=S;S=n;save();all();toast(msg,()=>{S=old;save();all()})}
+function toast(m,u){$('tm').textContent=m;$('undo').style.display=u?'':'none';back=u;$('toast').style.display='flex';clearTimeout(timer);timer=setTimeout(()=>$('toast').style.display='none',6000)}
+const copy=t=>{$('io').value=t;navigator.clipboard?.writeText(t).then(()=>toast('Kopiert'),()=>toast('Bitte aus dem Feld kopieren'))};
+document.addEventListener('input',e=>{const id=e.target.id,v=e.target.value,i=+id.slice(1);
+ if(/^e\d$/.test(id))Y().end[i]=v;else if(/^a\d$/.test(id))(Y().start??=[])[i]=v;else if(/^m\d$/.test(id))S.m2[i]=v;else if(/^n\d$/.test(id))S.m2b[i]=v;else if(id=='vm')S.vm=v;else if(id.startsWith('g_')){cloud[id.slice(2)]=v.trim();try{localStorage.setItem('nebenkosten-cloud',JSON.stringify(cloud))}catch(e){}return}else if(id.startsWith('st_')){(S.st??={})[id.slice(3)]=v;stamm();stale=1}else if(id=='abd')Y().abd=v;else if(/^ab\d+_\d$/.test(id)){const[j,k]=id.slice(2).split('_');(Y().abl??=ABL())[j][k]=v}else if(id.startsWith('p_'))Y().p[id.slice(2)]=v;else return;save();out()});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(b.id=='pick')return $('docs').click();
+ if(b.id=='take')return takeFound();
+ if(b.id=='drop'){found=null;return inputs()}
+ if(b.id=='gsave')return api('speichern',{state:S}).then(()=>toast('In Drive gespeichert')).catch(e=>toast(e.message));
+ if(b.id=='gload')return api('laden').then(j=>restore(JSON.stringify(j.state))).catch(e=>toast(e.message));
+ if(b.id=='ablAdd'){(Y().abl??=ABL()).push(['','','']);save();return inputs()}
+ if(b.id=='pdf'){document.body.classList.remove('pdoc');return print()}
+ if(d.p)return show(+d.p);
+ if(b.id=='tocost')return show(1);
+ if(b.id=='pdoc'){schema();document.querySelector('.doc .sch').innerHTML=[...$('s3').querySelectorAll('.card')].slice(0,2).map(x=>x.innerHTML).join('');document.body.classList.add('pdoc');return print()}
+ if(d.f){show(0);return $('c'+d.f).scrollIntoView({behavior:'smooth',block:'nearest',inline:'start'})}
+ if(d.m){Y().p['m'+d.m[0]]=d.m[1]}else if(d.y)S.y=d.y;else if(d.th)S.theme=d.th;
+ else if(b.id=='go')return show(page?2:1);
+ else if(b.id=='out')S.out=!S.out;
+ else if(b.id=='add'){const l=Math.max(...Object.keys(S.years));S.years[l+1]=yr(['','','','',''],{m1:S.years[l].p.m1,m2:S.years[l].p.m2});S.y=String(l+1)}
+ else if(b.id=='del'){if(Object.keys(S.years).length<2)return toast('Ein Jahr muss bleiben');const old=structuredClone(S);const ys=Object.keys(S.years).sort();if(S.y==ys[0]){S.years[ys[1]].start=[...S.years[ys[0]].end];['w1','w2','a','h'].forEach(k=>S.years[ys[1]].p[k+'a']=S.years[ys[0]].p[k+'e'])}delete S.years[S.y];S.y=Object.keys(S.years).sort().pop();toast('Jahr gelöscht',()=>{S=old;save();all()})}
+ else if(b.id=='undo'){$('toast').style.display='none';return back?.()}
+ else if(b.id=='bak')return copy(JSON.stringify(S));
+ else if(b.id=='csv'){const c=calc();return copy('Wohnung\tVerbrauch kWh\tGrundkosten\tVerbrauchskosten\tHeizkosten\tStrom Heizung\tStrom Allgemein\tGesamt\n'+F.map((f,i)=>{const x=c.fl[i];return[f[0],fm(x.v),fm(x.g,2),fm(x.vk,2),fm(x.g+x.vk,2),fm(x.bs,2),fm(x.al,2),fm(x.tot,2)].join('\t')}).join('\n')+'\n\nHaus 2\tStrom Heizung\tStrom Allgemein\n'+F2.map((f,i)=>{const m=S.m2b.map(num),t=m.reduce((a,b)=>a+b,0);return[f[0],fm(c.hk*(1-c.q)*m[i]/t,2),fm(c.p.skost2*m[i]/t,2)].join('\t')}).join('\n'))}
+ else if(b.id=='imp')return restore($('io').value);
+ else if(b.id=='open')return $('file').click();
+ else if(b.id=='save'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));const t=new Date();a.download='Heizkosten-Daten-'+t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')+'.json';document.body.append(a);a.click();a.remove();return toast('Datei gespeichert, siehe Downloads')}
+ else if(b.id=='wipe'){const y=S.y;return replace({y,st:S.st,m2:[...S.m2],m2b:[...S.m2b],theme:S.theme,out:S.out,years:{[y]:yr(['','','','',''],{})}},'Alle Eingaben gelöscht')}
+ else return;
+ save();all()});
+document.addEventListener('change',e=>{if(e.target.id=='file'&&e.target.files[0]){e.target.files[0].text().then(restore);e.target.value=''}});
+addEventListener('resize',()=>$('main').scrollLeft=page*$('main').clientWidth);
+document.addEventListener('change',e=>{if(e.target.id=='docs')readDocs(e.target.files);else if(e.target.dataset.f)found.items[e.target.dataset.f].on=e.target.checked});
+if('serviceWorker' in navigator&&location.protocol=='https:')navigator.serviceWorker.register('sw.js');
+all();mark(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+Nebenkosten – einmalige Einrichtung
+
+Google einrichten:
+1. script.google.com > Neues Projekt "Nebenkosten".
+2. Inhalt von Code.gs einfügen.
+3. Bei GEMINI_KEY deinen Gemini-Schlüssel eintragen, Funktion "einrichten" ausführen, Zugriff erlauben.
+4. Den Zugangscode aus dem Protokoll kopieren. Danach GEMINI_KEY wieder auf '' setzen.
+5. Bereitstellen > Neue Bereitstellung > Web-App, Ausführen als: Ich, Zugriff: Jeder.
+6. Die URL (endet auf /exec) und den Zugangscode im Tool unter Einstellungen eintragen.
+
+Deine Daten: Einstellungen > Datei laden > deine private Datei "Nebenkosten-Meine-Daten.json".
+Diese Datei NICHT ins Repository hochladen, es ist öffentlich.
+
+Hinweis: Jeder mit URL und Zugangscode kann die gespeicherten Daten lesen. Beides nicht weitergeben.
+Die Dokumente werden zum Auslesen an Google (Gemini) geschickt.
