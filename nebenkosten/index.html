@@ -194,12 +194,21 @@ function history(z){const h={};Object.values(S.years).forEach(y=>{const d=iso(y.
 function rows(z){const h=history(z);return h.map((x,i)=>{const p=h[i-1];if(!p)return{...x,diff:null};const m3=/m³/.test(x.v),diff=Math.round((zwNum(x.v)-zwNum(p.v))*1000)/1000,days=Math.round((new Date(x.d)-new Date(p.d))/864e5);return{...x,diff,days,unit:m3?'m³':'kWh'}})}
 const fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:1});
 const diffText=x=>x.diff==null?'–':x.diff<0?`<span style="color:#d93025">⚠ ${fmt(x.diff)} ${x.unit}</span>`:`${fmt(x.diff)} ${x.unit} in ${x.days} Tagen`;
-const zwCard=()=>{const list=ABL().map((z,j)=>({z,j,h:rows(z)}));return`<div class="card"><h2>Zwischenstände</h2><div class="note">Zum Beispiel jeden Monat. Die Jahresabrechnung ändert sich dadurch nicht.</div>${zwOpen?`<label><span>Datum</span><input type="date" id="zwd" value="${today()}"></label>${list.map(x=>`<label><span>${esc(x.z[0])}<br><small>${x.h.length?'zuletzt '+esc(x.h.at(-1).v)+' am '+de(x.h.at(-1).d):esc(x.z[1])}</small></span><input id="zw${x.j}" inputmode="decimal" placeholder="${unitOf(x.z)}"></label>`).join('')}<button class="btn" id="zwsave">Stände speichern</button><button class="btn sec" id="zwno">Abbrechen</button>`:'<button class="btn" id="zwnew">Stände eintragen</button>'}${list.filter(x=>x.h.some(e=>e.zw)).map(x=>`<details style="margin-top:8px"><summary style="min-height:44px">${esc(x.z[0])} · ${diffText(x.h.at(-1))}</summary><table style="width:100%;font-size:13px;text-align:right">${x.h.slice().reverse().map(e=>`<tr><td style="text-align:left">${de(e.d)}</td><td>${esc(e.v)}</td><td>${diffText(e)}</td></tr>`).join('')}</table></details>`).join('')}${(S.zw||[]).length?`<button class="btn sec" id="zwdel">Letzte löschen (${de(S.zw.at(-1).d)})</button>`:''}</div>`};
+const zwCard=()=>{const list=ABL().map((z,j)=>({z,j,h:rows(z)}));return`<div class="card"><h2>Zwischenstände</h2><div class="note">Zum Beispiel jeden Monat. Die Jahresabrechnung ändert sich dadurch nicht.</div>${zwOpen?`<label><span>Datum</span><input type="date" id="zwd" value="${today()}"></label>${list.map(x=>`<label><span>${esc(x.z[0])}<br><small>${x.h.length?'zuletzt '+esc(x.h.at(-1).v)+' am '+de(x.h.at(-1).d):esc(x.z[1])}</small></span><input id="zw${x.j}" inputmode="decimal" placeholder="${unitOf(x.z)}"></label>`).join('')}<button class="btn" id="zwsave">Stände speichern</button><button class="btn sec" id="zwno">Abbrechen</button>`:'<button class="btn" id="zwnew">Stände eintragen</button>'}${list.filter(x=>x.h.some(e=>e.zw)).map(x=>`<details style="margin-top:8px"><summary style="min-height:44px">${esc(x.z[0])} · ${diffText(x.h.at(-1))}</summary><table style="width:100%;font-size:13px;text-align:right">${x.h.slice().reverse().map(e=>`<tr><td style="text-align:left">${de(e.d)}</td><td>${esc(e.v)}</td><td>${diffText(e)}</td></tr>`).join('')}</table></details>`).join('')}${(S.zw||[]).length?`<button class="btn sec" id="zwdel">Letzte löschen (${de(S.zw.at(-1).d)})</button>`:''}<button class="btn sec" id="csv">Als Tabelle speichern (Google Sheets)</button></div>`};
 function zwStore(d,w,msg){const old=structuredClone(S);S.zw??=[];let e=S.zw.find(x=>x.d==d);if(!e)S.zw.push(e={d,w:{}});Object.assign(e.w,w);S.zw.sort((a,b)=>a.d.localeCompare(b.d));zwOpen=false;save();all();toast(msg,()=>{S=old;save();all()})}
 function zwSave(){const d=$('zwd').value;if(!d)return toast('Bitte Datum wählen');const w={};ABL().forEach((z,j)=>{const v=$('zw'+j).value.trim();if(v&&/\d/.test(v))w[mkey(z)]=v.replace(/[^0-9.,]/g,'')+' '+unitOf(z)});if(!Object.keys(w).length)return toast('Noch kein Stand eingetragen');zwStore(d,w,'Zwischenstände gespeichert')}
 function zwFromPhotos(){const w={};for(const[i,r]of reads.entries()){const v=$('rv'+i).value.trim(),t=$('rt'+i).value;if(!v)return toast('Bei einem Foto fehlt der Stand');
   const j=ABL().findIndex((z,j)=>t[0]=='r'?j==t.slice(1):t?calcOf(z)==t:r.nummer&&nr(z[1])==nr(r.nummer));if(j<0)return toast('Bitte bei jedem Foto den Zähler auswählen');w[mkey(ABL()[j])]=v+' '+r.einheit}
  reads=[];zwStore(today(),w,'Als Zwischenstand gespeichert')}
+function tableCsv(){
+ const q=t=>'"'+String(t??'').replace(/^(?=[=+@-])/,"'").replace(/"/g,'""')+'"',n=x=>Number.isFinite(x)?String(x).replace('.',','):'';
+ const out=[['Zähler','Nummer','Datum','Stand','Einheit','Verbrauch seit davor','Einheit Verbrauch','Tage']];
+ const names=new Map();Object.keys(S.years).sort().forEach(y=>(S.years[y].abl||[]).forEach(z=>{if(z[0]||z[1])names.set(mkey(z),z)}));
+ const line=(z,date,v,x={})=>out.push([q(z[0]),q(z[1]),date,n(zwNum(v)*(/MWh/i.test(v)?.001:1)),/MWh/i.test(v)?'MWh':/m³/.test(v)?'m³':'kWh',x.diff==null?'':n(x.diff),x.diff==null?'':x.unit,x.days??'']);
+ names.forEach(z=>{rows(z).forEach(e=>line(z,de(e.d),e.v,e));Object.entries(S.years).forEach(([y,t])=>{if(!iso(t.abd))(t.abl||[]).forEach(a=>{if(mkey(a)==mkey(z)&&a[2])line(z,'Jahr '+y,a[2])})})});
+ return out}
+function saveTable(){const t=tableCsv();if(t.length<2)return toast('Noch keine Zählerstände vorhanden');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t.map(x=>x.join(';')).join('\r\n')],{type:'text/csv'}));a.download='Zaehlerstaende '+today()+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3);toast('Tabelle gespeichert, liegt in den Downloads')}
 function takeReads(){
  const list=reads.map((r,i)=>({...r,v:$('rv'+i).value.trim(),z:$('rt'+i).value}));
  if(list.some(r=>!r.v))return toast('Bei einem Foto fehlt der Stand');
@@ -302,6 +311,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(b.id=='rzw')return zwFromPhotos();
  if(b.id=='zwnew'||b.id=='zwno'){zwOpen=b.id=='zwnew';return inputs()}
  if(b.id=='zwsave')return zwSave();
+ if(b.id=='csv')return saveTable();
  if(b.id=='zwdel'){const old=structuredClone(S);S.zw.pop();save();all();return toast('Gelöscht',()=>{S=old;save();all()})}
  if(b.id=='rdrop'){reads=[];return inputs()}
  if(b.id=='pick')return $('docs').click();
