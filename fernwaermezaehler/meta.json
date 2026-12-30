@@ -1,5 +1,5 @@
 {
   "title": "Fernwärmezähler",
-  "description": "Wärmezähler (Landis+Gyr UH50/T550) über DvBTIR-Lesekopf auslesen – Energie, Volumen, Temperaturen, Monatswerte, Verlauf, PDF",
+  "description": "Wärmezähler über DvBTIR-Lesekopf auslesen: Landis+Gyr UH50/T550 und M-Bus-Zähler (Sensus PolluTherm, Engelmann S3C, Allmess) – Energie, Volumen, Temperaturen, Monatswerte, Verlauf, PDF",
   "icon": "icon.svg"
 }

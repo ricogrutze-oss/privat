@@ -1,6 +1,6 @@
 // Network-First: immer zuerst die aktuelle Version vom Server, Cache nur als Offline-Fallback.
-// Bei größeren Änderungen die Versionsnummer erhöhen (fernwaermezaehler-v1 -> fernwaermezaehler-v2).
-const CACHE = 'fernwaermezaehler-v1';
+// Bei größeren Änderungen die Versionsnummer erhöhen (fernwaermezaehler-v2 -> fernwaermezaehler-v3).
+const CACHE = 'fernwaermezaehler-v2';
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icon.svg", "./icon-180.png", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
 
 self.addEventListener('install', (event) => {

@@ -141,7 +141,7 @@ nav button.act{color:var(--acc);font-weight:650}
     <section class="pg" id="pg-werte">
       <div class="card" id="cEmpty">
         <h2>Fernwärmezähler auslesen</h2>
-        <p class="mut">Landis+Gyr UH50 / T550 über den optischen Lesekopf (DvBTIR, Bluetooth). Der Zähler schläft: Die App sendet beim Auslesen zuerst automatisch ein Wecksignal und liest danach die Daten.</p>
+        <p class="mut">Wärmezähler über den optischen Lesekopf (DvBTIR, Bluetooth): Landis+Gyr UH50 / T550 und M-Bus-Zähler wie Sensus PolluTherm / PolluStat, Engelmann S3C / SensoStar oder Allmess. Die App erkennt die Zählerart selbst. Der Zähler schläft: Beim Auslesen sendet sie zuerst automatisch das passende Wecksignal und liest danach die Daten.</p>
         <p class="mut">Kopf gerade und fest auf die optische Schnittstelle setzen, dann oben auf „Auslesen“ tippen. Jede optische Auslesung kostet Batterielaufzeit des Zählers – nicht unnötig oft wiederholen.</p>
       </div>
       <div class="card" id="cKpi" hidden>
@@ -181,7 +181,10 @@ nav button.act{color:var(--acc);font-weight:650}
       <div class="card">
         <h2>Verbindung</h2>
         <label class="f">Verbindungsart
-          <select id="transport"><option value="ble">Bluetooth direkt (DvBTIR)</option><option value="serial">COM-Port (PC, Web Serial)</option><option value="demo">Demo (ohne Zähler)</option></select></label>
+          <select id="transport"><option value="ble">Bluetooth direkt (DvBTIR)</option><option value="serial">COM-Port (PC, Web Serial)</option><option value="demo">Demo (UH50/T550, ohne Zähler)</option><option value="demombus">Demo (M-Bus-Zähler, ohne Zähler)</option></select></label>
+        <label class="f">Zählerart
+          <select id="proto"><option value="auto">Automatisch erkennen</option><option value="iec">Landis+Gyr UH50 / T550 (IEC 62056-21)</option><option value="mbus">M-Bus über Optik (Sensus, Engelmann, Allmess …)</option></select></label>
+        <p class="mut" style="margin:6px 0 0">Automatisch: erst Kennung (UH50/T550), sonst M-Bus. Die zuletzt erfolgreiche Art wird beim nächsten Mal zuerst versucht. M-Bus-Zähler laufen mit Batterie und werden mit einer gut 2 s langen Weckfolge geweckt (Display geht an) – nicht unnötig oft auslesen.</p>
         <div class="mut" id="bleInfo" style="margin-top:8px"></div>
         <div class="row" style="margin-top:8px"><button class="btn" id="btnDisconnect" disabled>Trennen</button><button class="btn" id="btnBleForget">Kopf vergessen</button></div>
         <p class="mut" style="margin-bottom:0">Auf die Verbindungsanzeige oben tippen: verbinden bzw. trennen. Lange drücken oder doppelt tippen: anderen Bluetooth-Kopf wählen. Der zuletzt benutzte Kopf wird gemerkt, solange die App offen ist – nach einem Neustart nur, wenn der Browser das zulässt.</p>
@@ -232,7 +235,7 @@ nav button.act{color:var(--acc);font-weight:650}
 <script>
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const VERSION='1.0.0';
+const VERSION='1.1.0';
 const STX=2,ETX=3;
 const BAUD={'0':300,'1':600,'2':1200,'3':2400,'4':4800,'5':9600,'6':19200,'7':38400,'8':57600,'9':115200};
 const enc=s=>Array.from(s,c=>c.charCodeAt(0)&0xff);
@@ -251,12 +254,12 @@ const icon=n=>`<svg><use href="#i-${n}"/></svg>`;
 
 /* ---------- Einstellungen ---------- */
 const SKEY='fernwaermezaehler.settings';
-const S=Object.assign({transport:'ble',bleS:'',bleW:'',bleN:'',bleAll:false,bleId:'',bleName:'',wakeN:40,wakeMs:600,theme:'light',big:false,auto:true,monN:24},(()=>{try{return JSON.parse(localStorage.getItem(SKEY))||{}}catch{return{}}})());
+const S=Object.assign({transport:'ble',bleS:'',bleW:'',bleN:'',bleAll:false,bleId:'',bleName:'',wakeN:40,wakeMs:600,theme:'light',big:false,auto:true,monN:24,proto:'auto',lastProto:''},(()=>{try{return JSON.parse(localStorage.getItem(SKEY))||{}}catch{return{}}})());
 const saveS=()=>{try{localStorage.setItem(SKEY,JSON.stringify(S))}catch{}};
 function applyTheme(){const dark=S.theme==='dark'||(S.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme=dark?'dark':'light';document.body.classList.toggle('big',!!S.big);
   $('#themeColor').content=dark?'#000000':'#fafafa';}
-const bindS=[['transport','#transport'],['theme','#theme'],['big','#big'],['auto','#auto'],['wakeN','#wakeN'],['wakeMs','#wakeMs'],['bleS','#bleS'],['bleW','#bleW'],['bleN','#bleN'],['bleAll','#bleAll'],['monN','#monN']];
+const bindS=[['transport','#transport'],['theme','#theme'],['big','#big'],['auto','#auto'],['wakeN','#wakeN'],['wakeMs','#wakeMs'],['bleS','#bleS'],['bleW','#bleW'],['bleN','#bleN'],['bleAll','#bleAll'],['monN','#monN'],['proto','#proto']];
 for(const [k,sel] of bindS){const el=$(sel);if(el.type==='checkbox')el.checked=!!S[k];else el.value=S[k];
   el.addEventListener('change',()=>{S[k]=el.type==='checkbox'?el.checked:(el.type==='number'?(+el.value||S[k]):el.value.trim());saveS();
     if(k==='theme'||k==='big')applyTheme();
@@ -371,7 +374,7 @@ function mbFrames(b){const out=[];for(let i=0;i<b.length;i++){
 
 /* ---------- Demo-Wärmezähler ---------- */
 class DemoT{
-  constructor(){this.onData=()=>{};this.fixedBaud=false;this.in=[];this.mon=0;}
+  constructor(kind='iec'){this.onData=()=>{};this.fixedBaud=false;this.in=[];this.mon=0;this.kind=kind;}
   async open(){log('INFO','Demo-Wärmezähler bereit');}
   async setBaud(){} async close(){}
   async write(u8){if(this.mbus(u8))return;for(const b of u8)this.in.push(b&0x7f);this.process();}
@@ -382,15 +385,24 @@ class DemoT{
     const g=(dd,mm,yy)=>{const v=dd|(mm<<8)|((yy&7)<<5)|((yy>>3)<<12);return [v&0xff,v>>8];};
     if(sh&&a[1]===0x40){this.emit([0xe5],60);return true;}
     if(sh&&(a[1]===0x7b||a[1]===0x5b)){const m=this.mon;let recs;
+      if(!m&&this.kind==='mbus'){this.emit(mbLong(0x08,0x00,0x72,[0x00,0x18,0x40,0x59,0xae,0x4c,0x0b,0x04,0x7b,0x00,0x00,0x00,...this.sensus()]),80);return true;}
       if(!m)recs=[0x0c,0x06,...bcd(518943,4),0x0c,0x14,...bcd(1234567,4),0x0b,0x2d,...bcd(123,3),0x0a,0x5a,...bcd(712,2),0x0a,0x5e,...bcd(453,2)];
       else{const n=new Date();const dt=new Date(n.getFullYear(),n.getMonth()-m,1);const sn=m+1;const dif=df=>sn<2?[df]:[df|((sn&1)<<6)|0x80,(sn>>1)&0x0f];
         recs=[...dif(0x02),0x6c,...g(1,dt.getMonth()+1,dt.getFullYear()-2000),...dif(0x0c),0x06,...bcd(518943-m*4200,4),...dif(0x0c),0x14,...bcd(1234567-m*9100,4),...dif(0x1b),0x2d,...bcd(140-m,3)];}
       this.emit(L(recs),80);return true;}
     if(f.length&&f[0].ci===0x51){if(f[0].d[1]===0xa8)this.mon=f[0].d[2];else this.mon=0;this.emit([0xe5],60);return true;}
     return true;}
+  /* Antwort eines M-Bus-Wärmezählers (Sensus-PolluTherm-Art): Stand, Momentanwerte, Maxima, Stichtag */
+  sensus(){const bcd=(n,b)=>{const s=String(Math.round(n)).padStart(b*2,'0');const o=[];for(let k=b-1;k>=0;k--)o.push(parseInt(s.substr(k*2,2),16));return o;};
+    const n=new Date(),yy=n.getFullYear()-2000,tv=n.getMinutes()|(n.getHours()<<8)|(n.getDate()<<16)|((yy&7)<<21)|((n.getMonth()+1)<<24)|((yy>>3)<<28);
+    const gd=(dd,mm,y)=>{const v=dd|(mm<<8)|((y&7)<<5)|((y>>3)<<12);return [v&0xff,v>>8];};
+    return [0x0c,0x06,...bcd(518943,4),0x0c,0x14,...bcd(1789500,4),0x0b,0x2d,...bcd(156,3),0x0b,0x3b,...bcd(519,3),
+      0x0a,0x5a,...bcd(712,2),0x0a,0x5e,...bcd(453,2),0x0a,0x62,...bcd(259,2),0x0c,0x26,...bcd(24310,4),0x3c,0x26,...bcd(0,4),0x0c,0x78,...bcd(59401800,4),
+      0x04,0x6d,tv&0xff,(tv>>8)&0xff,(tv>>16)&0xff,(tv>>>24)&0xff,0x4c,0x06,...bcd(487310,4),0x4c,0x14,...bcd(1680500,4),0x42,0x6c,...gd(1,9,yy-1),
+      0x1b,0x2d,...bcd(412,3),0x1a,0x3b,...bcd(1951,2),0x1a,0x5a,...bcd(983,2),0x1a,0x5e,...bcd(714,2)];}
   emit(arr,delay=150){setTimeout(()=>{const u=new Uint8Array(arr);for(let i=0,k=0;i<u.length;i+=200,k++){const c=u.slice(i,i+200);setTimeout(()=>this.onData(c),k*8);}},delay);}
   blk(text){const body=[...enc(text),ETX];return [STX,...body,bcc(body)];}
-  process(){const b=this.in;if(!b.length)return;
+  process(){const b=this.in;if(!b.length)return;if(this.kind==='mbus'){b.length=0;return;}
     if(b[0]===0x2f){const s=dec(b);const e=s.indexOf('!\r\n');if(e<0)return;b.splice(0,e+3);this.emit(enc('/LUGCUH50\r\n'));this.emit(this.blk(this.heatData()),500);return this.process();}
     b.shift();this.process();}
   heatData(){const j=(v,d)=>(v+(Math.random()-.5)*d);const Q=j(.512,.02),TV=j(75.2,.4),TR=j(54.4,.4),P=1.163*Q*(TV-TR);const n=new Date();
@@ -415,7 +427,8 @@ function parseReadout(text){const out=[];
 const HEAT={'6.8':'Wärmeenergie','6.26':'Volumen','6.4':'Leistung (aktuell)','6.27':'Durchfluss (aktuell)','6.29':'Vorlauftemperatur','6.28':'Rücklauftemperatur','6.30':'Temperaturdifferenz',
   '9.21':'Eigentumsnummer','9.20':'Gerätenummer','F':'Fehlercode','6.35':'Messperiode Maxima','6.6':'Maximalleistung','6.33':'Maximaler Durchfluss','9.4':'Max. Vorlauf- / Rücklauftemperatur',
   '6.31':'Betriebsstunden','6.32':'Fehlerstunden','6.36':'Stichtag','9.36':'Datum / Uhrzeit','9.24':'Nenndurchfluss qp','9.1':'Einstellungen / Firmware','9.31':'Durchflussstunden','9.22':'Parameter','0.0':'Adresse','9.6':'Geräteinfo','9.7':'Parameter'};
-function describe(key){const [b,f]=key.split('*');const s=HEAT[b]||HEAT[b.split('.').slice(0,2).join('.')]||'';return s+(f?(f==='01'?' (Vorjahr / Stichtag)':` (Vorwert ${+f})`):'');}
+function describe(key){if(key.startsWith('MB:')){const [b,f]=key.slice(3).replace(/#\d+$/,'').split('*');return b+(f?(f==='01'?' (Stichtag)':` (Speicher ${+f})`):'');}
+  const [b,f]=key.split('*');const s=HEAT[b]||HEAT[b.split('.').slice(0,2).join('.')]||'';return s+(f?(f==='01'?' (Vorjahr / Stichtag)':` (Vorwert ${+f})`):'');}
 
 /* ---------- Zustand ---------- */
 const ST={ident:'',vals:new Map(),raw:'',t:0};
@@ -439,6 +452,7 @@ function heatModel(vals){
   if(isFinite(TV)&&isFinite(TR)){if(TR>TV)wa('Rücklauf wärmer als Vorlauf – Fühler vertauscht oder Einbauort falsch?');else if(DT<3&&isFinite(Q)&&Q>0)inf(`Geringe Spreizung (${fmtN(DT,1)} K)`);}
   if(isFinite(P)&&isFinite(Q)&&isFinite(DT)&&Q>0){const pc=1.163*Q*DT;const d=Math.abs(pc-P)/Math.max(P,.1);d>.1?wa(`Leistung passt nicht zu Durchfluss × Spreizung (${fmtN(pc,1)} kW berechnet)`):ok(`Leistung plausibel zu Durchfluss × Spreizung (${fmtN(pc,1)} kW)`);}
   if(isFinite(E)&&isFinite(V)&&V>0){const kwhm3=toMWh(E,Eu)*1000/V;inf(`Seit Inbetriebnahme ${fmtN(kwhm3,1)} kWh/m³ → mittlere Spreizung ca. ${fmtN(kwhm3/1.163,1)} K`);}
+  const ms=e('MB:M-Bus-Status');if(ms){const s=+ms.value;if(s===0)ok('M-Bus-Status ohne Meldung');else wa('M-Bus-Status 0x'+pad(s.toString(16),2)+(mbStatusText(s)?': '+mbStatusText(s):''));}
   const qp=g('9.24'),qm=g('6.33');if(isFinite(qp)&&isFinite(qm)&&qm>qp*1.2)wa(`Max. Durchfluss ${fmtN(qm,2)} m³/h über Nenndurchfluss qp ${fmtN(qp,1)} m³/h`);
   const prev=[...vals.values()].filter(x=>/\*0\d$/.test(x.key));
   const dev=e('9.20')?.value||'',own=e('9.21')?.value||'';
@@ -465,7 +479,7 @@ function renderHeat(){
 function setVals(list,replace){if(replace)ST.vals.clear();for(const e of list)ST.vals.set(e.key,e);renderHeat();}
 
 /* ---------- Verbindung ---------- */
-const TNAME={ble:'Bluetooth',serial:'COM-Port',demo:'Demo'};
+const TNAME={ble:'Bluetooth',serial:'COM-Port',demo:'Demo',demombus:'Demo M-Bus'};
 function battPct(mv){const B=[[4200,100],[4150,95],[4110,90],[4080,85],[4020,80],[3980,75],[3950,70],[3910,65],[3870,60],[3850,55],[3840,50],[3820,45],[3800,40],[3790,35],[3770,30],[3750,25],[3730,20],[3710,15],[3690,10],[3610,5],[3270,0]];
   if(!(mv>0))return NaN;if(mv>=B[0][0])return 100;if(mv<=B[B.length-1][0])return 0;
   for(let i=1;i<B.length;i++)if(mv>=B[i][0]){const [v1,p1]=B[i-1],[v0,p0]=B[i];return Math.round(p0+(p1-p0)*(mv-v0)/(v1-v0));}return NaN;}
@@ -480,7 +494,7 @@ async function connect(){
   if(T&&!LINK){T=null;}
   try{
     if(kind==='ble'&&window._lastBle?.dev){T=window._lastBle;try{LINK=new Link(T);await T.attach();}catch(e){log('WARN','Wiederverbinden fehlgeschlagen: '+e.message);T=null;window._lastBle=null;throw new Error('Gespeicherter Kopf nicht erreichbar – Kopf schütteln und nochmal tippen (dann kommt die Geräteauswahl).');}}
-    if(!T)T=kind==='ble'?new BleT():kind==='serial'?(window._serialT||(window._serialT=new SerialT())):new DemoT();
+    if(!T)T=kind==='ble'?new BleT():kind==='serial'?(window._serialT||(window._serialT=new SerialT())):new DemoT(kind==='demombus'?'mbus':'iec');
     if(!T.dev||kind!=='ble'){LINK=new Link(T);
       if(kind==='serial')await T.open({baudRate:300,dataBits:7,parity:'even',stopBits:2});else await T.open();}
     if(kind==='ble')window._lastBle=T;
@@ -541,7 +555,7 @@ async function run(label,fn,btn){if(busy)return;
    schneller (Baudrate = 5. Zeichen der Kennung). Welche Geschwindigkeit der Kopf dafür braucht, ist je Gerät unklar – daher
    Suchlauf über mehrere Einstellungen. */
 const HEAT_ID=/^\/LUG|UH50|UH40|UH30|T550|T330/i;
-async function opHeat(){const t=LINK.t,ser=t instanceof SerialT,ble=t instanceof BleT;ST.vals.clear();renderHeat();showTab(0);
+async function opIec(probe){const t=LINK.t,ser=t instanceof SerialT,ble=t instanceof BleT;ST.vals.clear();renderHeat();showTab(0);
   const looksOk=txt=>(txt.match(/\d+(\.\d+)+(\*\d+)?\([^)]*\)/g)||[]).length>=3;
   const wake=async()=>{if(ser)await t.setBaud(300,{dataBits:7,parity:'even',stopBits:2});
     if(ble)await t.prep();await sleep(t instanceof DemoT?0:Math.max(0,+S.wakeMs||0));LINK.clear();
@@ -556,7 +570,7 @@ async function opHeat(){const t=LINK.t,ser=t instanceof SerialT,ble=t instanceof
   const tried=new Set();
   const tryOnce=async c0=>{
     if(c0!=='id'&&tried.has(String(c0)))return 'skip';
-    const id=await wake();
+    let id;try{id=await wake();}catch(e){e.noIdent=true;throw e;}
     if(!HEAT_ID.test(id))log('WARN','Kennung '+id+' sieht nicht nach einem Wärmezähler aus – ich versuche es trotzdem');
     let c=c0==='id'?fromId(id):c0;if(!c||tried.has(String(c)))return 'skip';tried.add(String(c));
     if(ser)await t.setBaud(c,{dataBits:7,parity:'even',stopBits:2});else if(ble)await t.cmd(c);
@@ -574,30 +588,48 @@ async function opHeat(){const t=LINK.t,ser=t instanceof SerialT,ble=t instanceof
   let r=null,n=0;
   for(let i=0;i<cands.length&&!r;i++){const c=cands[i];
     status(`Wärmezähler: Versuch ${n+1}${c==='id'?' (Baudrate laut Kennung)':` mit ${ser?c:BAUD[c]} Baud`} …`);prog(Math.min(95,(i+.5)/cands.length*100));
-    let res;try{res=await tryOnce(c);}catch(e){log('WARN','Versuch: '+e.message);res=null;}
+    let res;try{res=await tryOnce(c);}catch(e){log('WARN','Versuch: '+e.message);res=null;
+      if(probe&&e.noIdent&&n===0){const er=new Error('Keine IEC-Kennung (UH50/T550) empfangen');er.tryNext=true;throw er;}}
     if(res==='skip')continue;n++;
     if(res){r=res;log('INFO',`Wärmezähler lesbar (${r.baud} Baud)`);}
     else{log('WARN','keine lesbaren Daten bei diesem Versuch');ST.vals.clear();renderHeat();if(i<cands.length-1)await sleep(t instanceof DemoT?0:3000);}}
   if(!r)throw new Error('Keine lesbaren Daten bei allen getesteten Geschwindigkeiten. Zähler aufgeweckt? Kopf fest aufsetzen und Protokoll (Einstellungen → Kommunikation) schicken.');
   if(!r.ok)log('WARN','Prüfsumme falsch oder Block unvollständig');
-  ST.ident=r.id;ST.raw=r.body;ST.t=Date.now();setVals(parseReadout(r.body),true);autoSave();
+  ST.ident=r.id;ST.raw=r.body;ST.t=Date.now();setVals(parseReadout(r.body),true);S.lastProto='iec';saveS();autoSave();
   return (r.ok?'':'⚠ Prüfsumme falsch – ')+`Fertig: ${ST.vals.size} Werte`;}
 
+/* Auslesen je nach Zählerart (Einstellungen): automatisch = zuerst die zuletzt erfolgreiche Art, bei „keine Antwort“ die andere */
+async function opHeat(){
+  const mode=S.proto||'auto';
+  if(mode==='iec')return opIec(false);
+  if(mode==='mbus')return opMBus();
+  const order=S.lastProto==='mbus'?['mbus','iec']:['iec','mbus'];
+  for(const k of order){
+    try{return await(k==='iec'?opIec(true):opMBus());}
+    catch(e){if(!e.tryNext)throw e;log('INFO',`${k==='iec'?'IEC 62056-21 (UH50/T550)':'M-Bus'}: keine Antwort${k===order[0]?' – versuche die andere Zählerart':''}`);}}
+  throw new Error('Der Zähler antwortet weder mit IEC 62056-21 (300 Baud) noch mit M-Bus (2400 Baud). Kopf fest und gerade aufsetzen, bei Batteriezählern ggf. Taste am Zähler drücken; danach Protokoll (Einstellungen → Kommunikation) schicken.');}
+
 /* ---------- Monatswerte über M-Bus auf der Optik ---------- */
+const MB_T=n=>10**((n&3)-3);   /* Temperatur: nur die unteren 2 Bit sind der Exponent (E101 10nn / E101 11nn) */
 const MB_VIF=[[0x00,0x07,'Energie','kWh',n=>10**(n-6)],[0x08,0x0f,'Energie','GJ',n=>10**(n-9)],[0x10,0x17,'Volumen','m³',n=>10**(n-6)],
   [0x18,0x1f,'Masse','t',n=>10**(n-6)],[0x20,0x23,'Einschaltdauer','',n=>1],[0x24,0x27,'Betriebsdauer','',n=>1],
   [0x28,0x2f,'Leistung','kW',n=>10**(n-6)],[0x30,0x37,'Leistung','GJ/h',n=>10**(n-9)],[0x38,0x3f,'Durchfluss','m³/h',n=>10**(n-6)],
   [0x40,0x47,'Durchfluss','m³/min',n=>10**(n-7)],[0x48,0x4f,'Durchfluss','m³/s',n=>10**(n-9)],[0x50,0x57,'Massestrom','kg/h',n=>10**(n-3)],
-  [0x58,0x5b,'Vorlauf','°C',n=>10**(n-3)],[0x5c,0x5f,'Rücklauf','°C',n=>10**(n-3)],[0x60,0x63,'Spreizung','K',n=>10**(n-3)],
-  [0x64,0x67,'Außentemp.','°C',n=>10**(n-3)],[0x6c,0x6c,'Datum','',n=>1],[0x6d,0x6d,'Zeitpunkt','',n=>1],[0x74,0x77,'Mittelungsdauer','',n=>1],
+  [0x58,0x5b,'Vorlauf','°C',MB_T],[0x5c,0x5f,'Rücklauf','°C',MB_T],[0x60,0x63,'Spreizung','K',MB_T],
+  [0x64,0x67,'Außentemp.','°C',MB_T],[0x6c,0x6c,'Datum','',n=>1],[0x6d,0x6d,'Zeitpunkt','',n=>1],[0x74,0x77,'Mittelungsdauer','',n=>1],
   [0x78,0x78,'Fabriknummer','',n=>1],[0x79,0x79,'Erweiterte ID','',n=>1],[0x7a,0x7a,'Busadresse','',n=>1]];
+/* VIF 0xFB (erweiterte Einheiten, v. a. Fernwärme: MWh / GJ mit großem Wertebereich) und 0xFD (Zusatzgrößen) */
+const MB_FB=[[0x00,0x01,'Energie','MWh',n=>10**((n&1)-1)],[0x08,0x09,'Energie','GJ',n=>10**((n&1)-1)],[0x10,0x11,'Volumen','m³',n=>10**((n&1)+2)],
+  [0x18,0x19,'Masse','t',n=>10**((n&1)+2)],[0x30,0x31,'Leistung','MW',n=>10**((n&1)-1)],[0x38,0x39,'Leistung','GJ/h',n=>10**((n&1)-1)]];
+const MB_FD={0x08:'Zugriffszähler',0x09:'Medium',0x0a:'Hersteller',0x0b:'Parametersatz-ID',0x0c:'Modell / Version',0x0d:'Hardware-Version',0x0e:'Firmware-Version',0x0f:'Software-Version',0x10:'Standort',0x11:'Kunde',0x17:'Fehlerflags',0x74:'Rest-Batterielaufzeit'};
 const MB_TU=['s','min','h','d'];
 const MB_LEN={0:0,1:1,2:2,3:3,4:4,5:4,6:6,7:8,9:1,10:2,11:3,12:4,14:6};
 const mbDate=(v,typ)=>{if(typ==='G'){const d=v&0x1f,m=(v>>8)&0x0f,y=((v>>5)&7)|((v>>9)&0x78);return `${pad(d)}.${pad(m)}.${2000+y}`;}
   const mi=v&0x3f,h=(v>>8)&0x1f,d=(v>>16)&0x1f,m=(v>>24)&0x0f,y=((v>>21)&7)|((v>>25)&0x78);return `${pad(d)}.${pad(m)}.${2000+y} ${pad(h)}:${pad(mi)}`;};
-function mbParse(d){const recs=[];if(d.length<12)return{recs,more:false};
-  const id=Array.from(d.slice(0,4)).reverse().map(x=>pad(x.toString(16),2)).join('');const man=d[4]|(d[5]<<8);
-  const manS=String.fromCharCode(((man>>10)&31)+64,((man>>5)&31)+64,(man&31)+64);let i=12,more=false;
+function mbParse(d,ci=0x72){const sh=ci===0x7a;   /* 0x72: lange Kopfzeile mit Kennung, 0x7A: kurze (nur Zugriffszähler/Status) */
+  const recs=[];if(d.length<(sh?4:12))return{recs,more:false};
+  const id=sh?'':Array.from(d.slice(0,4)).reverse().map(x=>pad(x.toString(16),2)).join('');const man=sh?0:d[4]|(d[5]<<8);
+  const manS=sh?'':String.fromCharCode(((man>>10)&31)+64,((man>>5)&31)+64,(man&31)+64);let i=sh?4:12,more=false;
   while(i<d.length){const dif=d[i++];if(dif===0x2f)continue;if(dif===0x0f||dif===0x1f){more=dif===0x1f;break;}
     let st=(dif>>6)&1,tar=0,sub=0,n=0,e=dif;while(e&0x80&&i<d.length){e=d[i++];st|=(e&0x0f)<<(1+4*n);tar|=((e>>4)&3)<<(2*n);sub|=((e>>6)&1)<<n;n++;}
     let vif=d[i++];const vifes=[];let x=vif;while(x&0x80&&i<d.length){x=d[i++];vifes.push(x);}
@@ -607,15 +639,54 @@ function mbParse(d){const recs=[];if(d.length<12)return{recs,more:false};
     if([9,10,11,12,14].includes(df)){let s='';for(let k=raw.length-1;k>=0;k--)s+=pad(raw[k].toString(16),2);const neg=/^f/i.test(s);num=parseInt(neg?s.slice(1):s,10)*(neg?-1:1);}
     else if(df===5)num=new DataView(Uint8Array.from(raw).buffer).getFloat32(0,true);
     else if(len&&len<=6){num=0;for(let k=raw.length-1;k>=0;k--)num=num*256+raw[k];if(raw[raw.length-1]&0x80&&len<=4)num-=2**(8*len);}
-    const fn=['','max ','min ','Fehler '][(dif>>4)&3];const v7=vif&0x7f;
-    let label='VIF '+pad(vif.toString(16),2)+(vifes.length?'/'+vifes.map(z=>pad(z.toString(16),2)).join('/'):''),unit='',val=num;
-    if(vif===0xfd||vif===0xfb||v7===0x7f){/* Erweiterungs-/Herstellercodes: roh */}
-    else{const t=MB_VIF.find(r=>v7>=r[0]&&v7<=r[1]);if(t){label=t[2];unit=t[3];
+    const fn=(dif>>4)&3,fnS=['','max ','min ','Fehler '][fn];const v7=vif&0x7f,e0=(vifes[0]||0)&0x7f;
+    const hex=[dif,vif,...vifes].map(z=>pad(z.toString(16),2)).join(' ');
+    let base='VIF '+pad(vif.toString(16),2)+(vifes.length?'/'+vifes.map(z=>pad(z.toString(16),2)).join('/'):''),unit='',val=num;
+    if(vif===0xfd&&vifes.length){const nm=MB_FD[e0];if(nm){base=nm;if(e0===0x74)unit='d';else if(e0===0x17)val='0x'+Array.from(raw).reverse().map(z=>pad(z.toString(16),2)).join('');}}
+    else if(vif===0xfb&&vifes.length){const t=MB_FB.find(r=>e0>=r[0]&&e0<=r[1]);if(t){base=t[2];unit=t[3];if(num!=null)val=+(num*t[4](e0&1)).toPrecision(12);}}
+    else if(vif===0xfd||vif===0xfb||v7===0x7f){/* Herstellercodes: roh */}
+    else{const t=MB_VIF.find(r=>v7>=r[0]&&v7<=r[1]);if(t){base=t[2];unit=t[3];
       if(v7===0x6c)val=mbDate(num,'G');else if(v7===0x6d&&len===4)val=mbDate(num,'F');
       else if(v7>=0x20&&v7<=0x27)unit=MB_TU[v7&3];
       else if(num!=null&&v7<0x78)val=+(num*t[4](v7&7)).toPrecision(12);}}
-    recs.push({st,tar,sub,label:fn+label+(tar?` T${tar}`:''),unit,val});}
-  return{id,man:manS,recs,more};}
+    recs.push({st,tar,sub,fn,base,hex,label:fnS+base+(tar?` T${tar}`:''),unit,val});}
+  return{id,man:manS,ver:sh?0:d[6],med:sh?0:d[7],status:sh?d[1]:d[9],recs,more};}
+/* ---- M-Bus-Datensätze → Wärmezähler-Werte (gleiche Schlüssel wie beim UH50/T550, damit Anzeige, Verlauf, CSV und PDF gleich laufen) ---- */
+const MB_MED={0x01:'Öl',0x02:'Strom',0x03:'Gas',0x04:'Wärme (Rücklauf)',0x05:'Dampf',0x06:'Warmwasser',0x07:'Wasser',0x0a:'Kälte (Rücklauf)',0x0b:'Kälte (Vorlauf)',0x0c:'Wärme (Vorlauf)',0x0d:'Wärme / Kälte',0x15:'Warmwasser (≥ 90 °C)'};
+function mbStatusText(s){const f=[],a=s&3;if(a)f.push(['','Zähler beschäftigt','Anwendungsfehler','Alarm'][a]);if(s&4)f.push('Batterie schwach');if(s&8)f.push('dauerhafter Fehler');if(s&16)f.push('vorübergehender Fehler');if(s&0xe0)f.push('herstellerspezifisch 0x'+pad((s&0xe0).toString(16),2));return f.join(', ');}
+const MB_H={s:1/3600,min:1/60,h:1,d:24};
+function mbConv(base,v,u){if(typeof v!=='number')return[v,u];
+  if(base==='Energie'&&u==='kWh')return[v/1000,'MWh'];
+  if(base==='Leistung'&&u==='MW')return[v*1000,'kW'];
+  if(base==='Durchfluss'&&u==='m³/min')return[v*60,'m³/h'];
+  if(base==='Durchfluss'&&u==='m³/s')return[v*3600,'m³/h'];
+  if(base==='Betriebsdauer'&&MB_H[u])return[v*MB_H[u],'h'];
+  return[v,u];}
+function mbToVals(p){
+  const out=new Map(),num=v=>typeof v==='number'?String(+v.toPrecision(10)):String(v??'');
+  const put=(key,obis,value,unit,raw)=>{let k=key,n=1;while(out.has(k))k=key+'#'+(++n);out.set(k,{key:k,obis,value:num(value),unit:unit||'',raw:raw??(num(value)+(unit?'*'+unit:''))});};
+  const MAP={Energie:'6.8',Volumen:'6.26',Leistung:'6.4',Durchfluss:'6.27',Vorlauf:'6.29','Rücklauf':'6.28',Spreizung:'6.30',Betriebsdauer:'6.31'};
+  const MAX={Leistung:'6.6',Durchfluss:'6.33'},mx=[];
+  for(const r of p.recs){if(r.st>=2||r.val==null)continue;
+    const plain=!r.tar&&!r.sub,raw=`${num(r.val)}${r.unit?'*'+r.unit:''}`,[v,u]=mbConv(r.base,r.val,r.unit);
+    const unitOk=!MAP[r.base]||({Energie:/^(MWh|GJ)$/,Leistung:/^kW$/,Durchfluss:/^m³\/h$/,Volumen:/^m³$/,Betriebsdauer:/^h$/,Vorlauf:/°C/,'Rücklauf':/°C/,Spreizung:/^K$/}[r.base]||/./).test(u);
+    if(plain&&r.fn===0&&r.st===0&&MAP[r.base]&&unitOk)put(MAP[r.base],r.hex,v,u,raw);
+    else if(plain&&r.fn===0&&r.st===0&&r.base==='Fabriknummer')put('9.20',r.hex,v,'');
+    else if(plain&&r.fn===0&&r.st===0&&(r.base==='Datum'||r.base==='Zeitpunkt'))put('9.36',r.hex,v,'');
+    else if(plain&&r.fn===0&&r.st===1&&(r.base==='Energie'||r.base==='Volumen')&&unitOk)put(MAP[r.base]+'*01',r.hex,v,u,raw);
+    else if(plain&&r.fn===0&&r.st===1&&r.base==='Datum')put('6.36',r.hex,v,'');
+    else if(plain&&r.fn===1&&r.st===0&&MAX[r.base]&&unitOk)put(MAX[r.base],r.hex,v,u,raw);
+    else if(plain&&r.fn===1&&r.st===0&&(r.base==='Vorlauf'||r.base==='Rücklauf')&&u==='°C')mx.push([r.base,v,r]);
+    else if(plain&&r.fn===3&&r.st===0&&r.base==='Betriebsdauer'&&u==='h')put('6.32',r.hex,v,u,raw);
+    else put('MB:'+r.label+(r.st?'*'+pad(r.st,2):''),r.hex,v,u,raw);}
+  const mv=mx.find(x=>x[0]==='Vorlauf'),mr=mx.find(x=>x[0]==='Rücklauf');
+  if(mv&&mr){put('9.4',mv[2].hex,'','',`${num(mv[1])}&${num(mr[1])}`);}
+  else for(const x of mx)put('MB:max '+x[0],x[2].hex,x[1],'°C');
+  if(!out.has('9.20')&&p.id)put('9.20','Kopfzeile',p.id.replace(/^0+(?=\d)/,''),'');
+  if(p.man)put('MB:Hersteller','Kopfzeile',p.man,'');
+  if(p.med)put('MB:Medium','Kopfzeile',MB_MED[p.med]||('0x'+pad(p.med.toString(16),2)),'');
+  if(typeof p.status==='number')put('MB:M-Bus-Status','Kopfzeile',p.status,'',`0x${pad(p.status.toString(16),2)}`);
+  return [...out.values()];}
 function monAdd(recs){for(const r of recs){if(r.st<2)continue;const m=r.st-1;if(!MON.rows.has(m))MON.rows.set(m,new Map());
   const k=r.label+(r.unit?` [${r.unit}]`:'');MON.rows.get(m).set(k,r.val);if(!MON.cols.includes(k))MON.cols.push(k);}}
 function monCols(){return MON.cols.slice().sort((a,b)=>(/^Datum/.test(b)-/^Datum/.test(a)));}
@@ -629,37 +700,58 @@ async function mbWake(baud,pre){const t=LINK.t,ble=t instanceof BleT,ser=t insta
   if(ble){for(const c of [Object.keys(BAUD).find(k=>BAUD[k]===baud),'D','E','A'])await t.cmd(c);}
   else if(ser)await t.setBaud(baud,{dataBits:8,parity:'even',stopBits:1});
   LINK.strip=false;await sleep(ble?150:300);LINK.clear();
-  const cnt=pre===0x55?Math.round(baud/11*2.2):240;log('TX',`Weckfolge ${cnt}× ${pad(pre.toString(16),2)}h (${baud} Baud 8E1)`);
-  const arr=new Array(cnt).fill(pre);
+  const cnt=pre===0x55?(baud===2400?504:Math.round(baud/11*2.3)):240;log('TX',`Weckfolge ${cnt}× ${pad(pre.toString(16),2)}h (${baud} Baud 8E1)`);
+  const arr=new Array(cnt).fill(pre),t0=Date.now();
   if(ble){const bps=baud/11;for(let i=0;i<arr.length;i+=20){await t.write(new Uint8Array(arr.slice(i,i+20)));await sleep(Math.max(5,20/bps*1000-15));}}
-  else await t.write(new Uint8Array(arr));}
+  else await t.write(new Uint8Array(arr));
+  /* Pause zwischen Weckfolge und erstem Telegramm: der Zähler erwartet 11…330 Bitzeiten (bei 2400 Baud ca. 5…137 ms) */
+  if(!(t instanceof DemoT))await sleep(Math.max(70,t0+cnt*11/baud*1000+50-Date.now()));}
 async function mbEnd(){const t=LINK?.t;if(t instanceof BleT){for(const c of ['0','C','E','A'])await t.cmd(c);}else if(t instanceof SerialT)await t.setBaud(300,{dataBits:7,parity:'even',stopBits:1});if(LINK)LINK.strip=true;}
+/* gemeinsamer Ablauf: Weckfolge, SND_NKE, erste Datenabfrage (REQ_UD2) – probiert mehrere Varianten */
+async function mbSession(label){
+  const tries=[{baud:2400,pre:0x55,first:'nke'},{baud:2400,pre:0x00,first:'req'},{baud:300,pre:0x55,first:'nke'}];
+  const s={fcb:1,cur:null,ok:null};
+  s.req=async()=>{const c=s.fcb?0x7b:0x5b;s.fcb^=1;const f=await mbTxn(mbShort(c),3000,true);return f?.find(x=>!x.ack)||null;};
+  s.snd=async(ci,data,timeout)=>{const c=s.fcb?0x73:0x53;s.fcb^=1;return mbTxn(mbLong(c,0xfe,ci,data),timeout,false);};
+  for(const [k,tr] of tries.entries()){status(`${label}: M-Bus-Versuch ${k+1}/${tries.length} (${tr.baud} Baud) …`);prog((k+.5)/tries.length*30);
+    if(k)await mbEnd(),await sleep(T instanceof DemoT?0:3000);
+    await mbWake(tr.baud,tr.pre);s.fcb=1;
+    if(tr.first==='nke'){const a=await mbTxn(mbShort(0x40),1500,false);if(!a){log('WARN','Kein E5 auf SND_NKE');continue;}log('INFO','Zähler antwortet auf M-Bus (E5)');}
+    s.cur=await s.req();if(!s.cur){log('WARN','Keine Antwort auf REQ_UD2');if(tr.first==='nke'){s.ok=tr;break;}continue;}
+    s.ok=tr;break;}
+  if(!s.ok){const e=new Error('Zähler antwortet nicht auf M-Bus über die Optik. Kopf fest und gerade aufsetzen, bei Batteriezählern ggf. Taste am Zähler drücken; sonst Protokoll (Einstellungen → Kommunikation) schicken.');e.tryNext=true;throw e;}
+  log('INFO',`M-Bus ok (${s.ok.baud} Baud)`);return s;}
 async function opMonths(){const N=Math.max(1,Math.min(60,+S.monN||24));showTab(1);
   MON.rows=new Map();MON.cols=[];MON.info='';renderMon();
-  const tries=[{baud:2400,pre:0x55,first:'nke'},{baud:2400,pre:0x00,first:'req'},{baud:300,pre:0x55,first:'nke'}];
-  let fcb=1,cur=null,ok=null;
-  const req=async()=>{const c=fcb?0x7b:0x5b;fcb^=1;const f=await mbTxn(mbShort(c),3000,true);return f?.find(x=>!x.ack)||null;};
   try{
-    for(const [k,tr] of tries.entries()){status(`Monatswerte: M-Bus-Versuch ${k+1}/${tries.length} (${tr.baud} Baud) …`);prog((k+.5)/tries.length*30);
-      if(k)await mbEnd(),await sleep(T instanceof DemoT?0:3000);
-      await mbWake(tr.baud,tr.pre);fcb=1;
-      if(tr.first==='nke'){const a=await mbTxn(mbShort(0x40),1500,false);if(!a){log('WARN','Kein E5 auf SND_NKE');continue;}log('INFO','Zähler antwortet auf M-Bus (E5)');}
-      cur=await req();if(!cur){log('WARN','Keine Antwort auf REQ_UD2');if(tr.first==='nke'){ok=tr;break;}continue;}
-      ok=tr;break;}
-    if(!ok)throw new Error('Zähler antwortet nicht auf M-Bus über die Optik – Monatswerte so nicht lesbar. Bitte Protokoll schicken.');
-    log('INFO',`M-Bus ok (${ok.baud} Baud)`);
-    if(cur){let p=mbParse(cur.d);MON.cur=p.recs;monAdd(p.recs);log('INFO',`M-Bus ${p.man} ${p.id}: ${p.recs.length} Werte${p.more?' (weitere Telegramme)':''}`);
-      for(let n=0;p.more&&n<20;n++){const f=await req();if(!f)break;p=mbParse(f.d);monAdd(p.recs);}renderMon();}
+    const s=await mbSession('Monatswerte');
+    if(s.cur){let p=mbParse(s.cur.d,s.cur.ci);MON.cur=p.recs;monAdd(p.recs);log('INFO',`M-Bus ${p.man} ${p.id}: ${p.recs.length} Werte${p.more?' (weitere Telegramme)':''}`);
+      for(let n=0;p.more&&n<20;n++){const f=await s.req();if(!f)break;p=mbParse(f.d,f.ci);monAdd(p.recs);}renderMon();}
     let fail=0;
     for(let m=1;m<=N;m++){if(stopReq)break;status(`Monatswerte: Monat −${m} von ${N} …`);prog(30+m/N*70);
-      const c=fcb?0x73:0x53;fcb^=1;const a=await mbTxn(mbLong(c,0xfe,0x51,[0x0f,0xa8,m]),1500,false);
+      const a=await s.snd(0x51,[0x0f,0xa8,m],1500);
       if(!a){log('WARN',`Kein E5 auf Monatsanforderung ${m}`);if(++fail>=2)break;continue;}
-      const f=await req();if(!f){if(++fail>=2)break;continue;}
-      const p=mbParse(f.d);monAdd(p.recs);fail=0;renderMon();}
-    try{await mbTxn(mbLong(fcb?0x73:0x53,0xfe,0x51,[0x0f,0xaf]),800,false);}catch{}
-    MON.info=`M-Bus über Optik (${ok.baud} Baud) · ${MON.rows.size} Monate`;renderMon();attachMon();
+      const f=await s.req();if(!f){if(++fail>=2)break;continue;}
+      const p=mbParse(f.d,f.ci);monAdd(p.recs);fail=0;renderMon();}
+    try{await s.snd(0x51,[0x0f,0xaf],800);}catch{}
+    MON.info=`M-Bus über Optik (${s.ok.baud} Baud) · ${MON.rows.size} Monate`;renderMon();attachMon();
     if(!MON.rows.size)return '⚠ Zähler spricht M-Bus, liefert aber keine Monatswerte – Protokoll bitte schicken';
     return `Fertig: ${MON.rows.size} Monatswerte`;}
+  finally{try{await mbEnd()}catch{}}}
+/* aktuelle Werte eines M-Bus-Wärmezählers (Sensus PolluTherm / PolluStat, Engelmann S3C, Allmess …) */
+async function opMBus(){ST.vals.clear();renderHeat();showTab(0);
+  try{
+    const s=await mbSession('Wärmezähler');
+    if(!s.cur)throw new Error('Zähler antwortet auf M-Bus (E5), liefert aber keine Daten – Protokoll (Einstellungen → Kommunikation) bitte schicken.');
+    let p=mbParse(s.cur.d,s.cur.ci);const head=p,recs=p.recs.slice();
+    log('INFO',`M-Bus ${p.man} ${p.id}: ${p.recs.length} Datensätze${p.more?' (weitere Telegramme)':''}`);
+    for(let n=0;p.more&&n<10;n++){const f=await s.req();if(!f)break;p=mbParse(f.d,f.ci);recs.push(...p.recs);}
+    const vals=mbToVals({...head,recs});
+    if(!vals.length)throw new Error('M-Bus-Antwort ohne verwertbare Werte – Protokoll bitte schicken.');
+    monAdd(recs);if(MON.rows.size){MON.info=`M-Bus über Optik (${s.ok.baud} Baud) · ${MON.rows.size} Monate`;}renderMon();
+    ST.ident=`M-Bus ${head.man} ${head.id}`.trim();ST.raw='';ST.t=Date.now();setVals(vals,true);
+    S.lastProto='mbus';saveS();autoSave();
+    return `Fertig: ${ST.vals.size} Werte (M-Bus, ${s.ok.baud} Baud)`;}
   finally{try{await mbEnd()}catch{}}}
 
 /* ---------- Verlauf ---------- */
