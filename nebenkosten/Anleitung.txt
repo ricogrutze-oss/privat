@@ -1,5 +1,9 @@
 Nebenkosten – einmalige Einrichtung
 
+Hochladen ins Repository "privat": Im Ordner "nebenkosten" liegen alle Dateien.
+GitHub > privat > Add file > Upload files > den ganzen Ordner "nebenkosten" hineinziehen > Commit.
+(Am einfachsten am PC.) Die Toolbox zeigt das Tool danach von selbst.
+
 Google einrichten:
 1. script.google.com > Neues Projekt "Nebenkosten".
 2. Inhalt von Code.gs einfügen.

@@ -161,8 +161,29 @@ function takeFound(){
   if(art=='p')t.p[k]=v;else if(art=='e')t.end[k]=v;else if(art=='a')(t.start??=[])[k]=v;else{t.pos=(t.pos||[]).filter(z=>z[0]!==k.name);t.pos.push([String(k.name),v,String(k.schluessel||''),zahl(k.anteil)])}});
  found=null;save();all();toast('Werte übernommen',()=>{S=old;save();all()})}
 const posTable=()=>{const p=Y().pos||[];return p.length?`<h4>Kostenpositionen laut Abrechnung</h4><table><tr><th>Position</th><th>Gesamt €</th><th>Schlüssel</th><th>Anteil €</th></tr>${p.map(z=>`<tr>${z.map(c=>`<td>${esc(c)||'–'}</td>`).join('')}</tr>`).join('')}</table>`:''};
+let reads=[],reading='';
+const targets=()=>[...F.map((f,i)=>['e'+i,f[0]+' Wärmezähler',f[2]]),...Object.keys(METER).map(k=>['p'+k,METER[k],esc(ST(k))])];
+const nr=s=>String(s??'').toUpperCase().replace(/[^0-9A-Z]/g,'');
+const photoCard=()=>`<div class="card"><h2>Zähler ablesen</h2><div class="note">Zähler fotografieren, Nummer und Stand werden gelesen. Die Werte werden für das Jahr <b>${S.y}</b> eingetragen.</div><input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="file" id="gal" accept="image/*" multiple hidden><button class="btn" id="shoot" ${reading?'disabled':''}>${reading||'Zähler fotografieren'}</button><button class="btn sec" id="album" ${reading?'disabled':''}>Fotos auswählen</button>${reads.map((r,i)=>`<div style="border-top:1px solid var(--ln);margin-top:8px;padding-top:8px"><img src="${r.url}" alt="Zählerfoto" style="max-width:100%;max-height:180px;border-radius:12px"><div class="note">Gelesen: Nummer <b>${esc(r.nummer)||'–'}</b> ${esc(r.hinweis)}</div><label><span>Stand (${r.einheit})</span><input id="rv${i}" inputmode="decimal" value="${esc(r.wert)}"></label><label><span>Zähler</span><select id="rt${i}" style="max-width:60%;min-height:44px"><option value="">Nur ins Protokoll</option>${targets().map(t=>`<option value="${t[0]}" ${t[0]==r.ziel?'selected':''}>${t[1]}</option>`).join('')}</select></label></div>`).join('')}${reads.length?'<button class="btn" id="rtake">Ablesung übernehmen</button><button class="btn sec" id="rdrop">Verwerfen</button>':''}</div>`;
+async function shrink(file){const img=await createImageBitmap(file),f=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*f;c.height=img.height*f;c.getContext('2d').drawImage(img,0,0,c.width,c.height);const url=c.toDataURL('image/jpeg',.85);return{url,file:{name:'Zaehler.jpg',mime:'image/jpeg',data:url.split(',')[1]}}}
+async function readMeters(files){
+ for(let i=0;i<files.length;i++){reading=`Foto ${i+1} von ${files.length} wird gelesen …`;inputs();
+  try{const p=await shrink(files[i]),d=(await api('zaehler',{files:[p.file]})).daten,n=nr(d.nummer),mwh=d.einheit=='MWh';
+   const t=n&&targets().find(t=>nr(t[2])==n),kwh=Number.isFinite(d.stand)?(mwh?Math.round(d.stand*1e6)/1e3:d.stand):NaN;
+   reads.push({url:p.url,nummer:d.nummer||'',wert:zahl(kwh),einheit:d.einheit=='m3'?'m³':'kWh',ziel:t?t[0]:'',hinweis:(mwh?'· von MWh in kWh umgerechnet':'')+(t?'':' · keinem Zähler zugeordnet')})}
+  catch(e){toast(e.message)}}
+ reading='';inputs()}
+function takeReads(){
+ const list=reads.map((r,i)=>({...r,v:$('rv'+i).value.trim(),z:$('rt'+i).value}));
+ if(list.some(r=>!r.v))return toast('Bei einem Foto fehlt der Stand');
+ const used=list.map(r=>r.z).filter(Boolean);if(new Set(used).size<used.length)return toast('Ein Zähler ist doppelt ausgewählt');
+ const old=structuredClone(S),t=Y();t.abl??=[];t.abd=new Date().toLocaleDateString('de-DE');
+ list.forEach(r=>{const k=r.z.slice(1);if(r.z[0]=='e')t.end[k]=r.v;else if(r.z)t.p[k]=r.v;
+  const name=targets().find(x=>x[0]==r.z)?.[1]??'Zähler';let row=t.abl.find(z=>r.nummer&&nr(z[1])==nr(r.nummer));
+  if(!row)t.abl.push(row=[name,String(r.nummer),'']);row[2]=r.v+' '+r.einheit});
+ reads=[];save();all();toast('Ablesung übernommen',()=>{S=old;save();all()})}
 function inputs(){stamm();
- $('s0').innerHTML=`<div class="card"><h2>Abrechnungsjahr</h2><div class="seg" style="flex-wrap:wrap">${Object.keys(S.years).sort().map(y=>`<button data-y="${y}" class="${y==S.y?'on':''}">${y}</button>`).join('')}<button id="add">Neues Jahr</button></div></div>`+
+ $('s0').innerHTML=photoCard()+`<div class="card"><h2>Abrechnungsjahr</h2><div class="seg" style="flex-wrap:wrap">${Object.keys(S.years).sort().map(y=>`<button data-y="${y}" class="${y==S.y?'on':''}">${y}</button>`).join('')}<button id="add">Neues Jahr</button></div></div>`+
  F.map((f,i)=>`<div class="card" id="c${i}"><h2>${f[0]} <span>Zähler ${f[2]}</span></h2>${field('Stand 31.12.'+(S.y-1),'a'+i,start(i))}${field('Stand 31.12.'+S.y,'e'+i,Y().end[i])}<div id="v${i}"></div></div>`).join('')+houses();
  $('s1').innerHTML=upCard()+`<div class="card"><h2>Kosten und Verbrauch ${S.y}</h2>${P.map(([k,l])=>field(l,'p_'+k,Y().p[k])+hint(k)).join('')}</div><div class="card"><h2>Strom ${S.y}</h2>${PS.map(([k,l])=>field(l,'p_'+k,Y().p[k])+hint(k)).join('')}<div class="note">Der Heizungsstrom ist Betriebsstrom: eigene Zeile, verteilt wie die Heizkosten. Der übrige Strom dieses Zählers wird nur auf Haus 1 nach Wohnfläche verteilt. Haus 2 hat einen eigenen Allgemeinstromzähler.</div></div><div class="card"><h2>Vorauszahlungen Haus 2 ${S.y} (€ im Jahr)</h2>${F2.map((f,i)=>field(f[0],'p_wz'+i,Y().p['wz'+i]??'')).join('')}</div><div class="card"><h2>Vorauszahlungen Haus 1 ${S.y} (€ im Jahr)</h2>${F.map((f,i)=>field(f[0],'p_vz'+i,Y().p['vz'+i])).join('')}</div><div class="card"><h2>Wohnfläche Haus 2 (m²)</h2>${F2.map((f,i)=>field(f[0],'n'+i,S.m2b[i])).join('')}</div><div class="card"><h2>Wohnfläche Haus 1 (m²)</h2>${F.map((f,i)=>field(f[0],'m'+i,S.m2[i])).join('')}</div>`;
  $('s4').innerHTML=cloudCard()+stCard()+`<div class="card"><h2>Vor dem Versenden prüfen</h2>${['Frist: Abrechnung '+S.y+' muss bis 31.12.'+(+S.y+1)+' beim Mieter sein','CO₂-Kostenaufteilung mit den Angaben der Versorger ausweisen (noch nicht im Programm)','Pflichtangaben nach § 6a HeizkostenV: Energiemix, Emissionen, Vorjahresvergleich (noch nicht im Programm)','Warmwasser zentral? Dann nach § 9 HeizkostenV trennen (noch nicht im Programm)','Verteilerschlüssel im Mietvertrag prüfen','Zähler bis 31.12.2026 auf Fernauslesung umrüsten','Name, Wohnung, Zeitraum und Vorauszahlungen angeben'].map(t=>`<div class="note">• ${t}</div>`).join('')}</div><div class="card"><h2>Darstellung</h2><div class="seg">${[['light','Hell'],['dark','Dunkel'],['system','System']].map(t=>`<button data-th="${t[0]}" class="${S.theme==t[0]?'on':''}">${t[1]}</button>`).join('')}</div><button class="btn sec" id="out">Draußen-Modus: ${S.out?'an':'aus'}</button></div>
@@ -247,6 +268,10 @@ const copy=t=>{$('io').value=t;navigator.clipboard?.writeText(t).then(()=>toast(
 document.addEventListener('input',e=>{const id=e.target.id,v=e.target.value,i=+id.slice(1);
  if(/^e\d$/.test(id))Y().end[i]=v;else if(/^a\d$/.test(id))(Y().start??=[])[i]=v;else if(/^m\d$/.test(id))S.m2[i]=v;else if(/^n\d$/.test(id))S.m2b[i]=v;else if(id=='vm')S.vm=v;else if(id.startsWith('g_')){cloud[id.slice(2)]=v.trim();try{localStorage.setItem('nebenkosten-cloud',JSON.stringify(cloud))}catch(e){}return}else if(id.startsWith('st_')){(S.st??={})[id.slice(3)]=v;stamm();stale=1}else if(id=='abd')Y().abd=v;else if(/^ab\d+_\d$/.test(id)){const[j,k]=id.slice(2).split('_');(Y().abl??=ABL())[j][k]=v}else if(id.startsWith('p_'))Y().p[id.slice(2)]=v;else return;save();out()});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(b.id=='shoot')return $('cam').click();
+ if(b.id=='album')return $('gal').click();
+ if(b.id=='rtake')return takeReads();
+ if(b.id=='rdrop'){reads=[];return inputs()}
  if(b.id=='pick')return $('docs').click();
  if(b.id=='take')return takeFound();
  if(b.id=='drop'){found=null;return inputs()}
@@ -274,7 +299,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  save();all()});
 document.addEventListener('change',e=>{if(e.target.id=='file'&&e.target.files[0]){e.target.files[0].text().then(restore);e.target.value=''}});
 addEventListener('resize',()=>$('main').scrollLeft=page*$('main').clientWidth);
-document.addEventListener('change',e=>{if(e.target.id=='docs')readDocs(e.target.files);else if(e.target.dataset.f)found.items[e.target.dataset.f].on=e.target.checked});
+document.addEventListener('change',e=>{if(e.target.id=='cam'||e.target.id=='gal')readMeters([...e.target.files]);else if(e.target.id=='docs')readDocs(e.target.files);else if(/^r[vt]\d+$/.test(e.target.id))reads[e.target.id.slice(2)][e.target.id[1]=='v'?'wert':'ziel']=e.target.value;else if(e.target.dataset.f)found.items[e.target.dataset.f].on=e.target.checked});
 if('serviceWorker' in navigator&&location.protocol=='https:')navigator.serviceWorker.register('sw.js');
 all();mark(0);
 </script>

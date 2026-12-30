@@ -16,6 +16,7 @@ function doPost(e) {
     const req = JSON.parse(e.postData.contents || '{}');
     if (!P.getProperty('APP_TOKEN') || req.token !== P.getProperty('APP_TOKEN')) return json_({ ok: false, error: 'Zugangscode falsch' });
     if (req.action === 'lesen') return json_({ ok: true, daten: lesen_(req.files || []) });
+    if (req.action === 'zaehler') return json_({ ok: true, daten: zaehler_(req.files || []) });
     if (req.action === 'speichern') { speichern_(req.state); return json_({ ok: true }); }
     if (req.action === 'laden') return json_({ ok: true, state: laden_() });
     return json_({ ok: false, error: 'Unbekannte Aktion' });
@@ -63,6 +64,21 @@ function lesen_(files) {
   const schema = obj(Object.assign({ jahr: { type: 'INTEGER' }, quellen: obj(quellen),
     positionen: { type: 'ARRAY', items: obj({ name: T, gesamt: N, schluessel: T, anteil: N }) },
     zaehler: { type: 'ARRAY', items: obj({ nummer: T, alt: N, neu: N }) } }, werte));
+  return gemini_(parts, schema);
+}
+
+function zaehler_(files) {
+  if (files.length !== 1) throw new Error('Kein Foto');
+  const f = files[0];
+  ordner_().createFile(Utilities.newBlob(Utilities.base64Decode(f.data), f.mime,
+    Utilities.formatDate(new Date(), 'Europe/Berlin', 'yyyy-MM-dd HHmmss') + ' Zaehler.jpg'));
+  return gemini_([{ text: 'Lies diesen Zähler ab. nummer = Zähler-/Seriennummer vom Gerät. stand = angezeigter Zählerstand, ' +
+    'Nachkommastellen beachten. einheit = kWh, MWh oder m3, wie angezeigt. Wenn etwas nicht sicher lesbar ist, weglassen.' },
+    { inlineData: { mimeType: f.mime, data: f.data } }],
+    { type: 'OBJECT', properties: { nummer: { type: 'STRING' }, stand: { type: 'NUMBER' }, einheit: { type: 'STRING' } } });
+}
+
+function gemini_(parts, schema) {
   const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modell_() + ':generateContent', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { 'x-goog-api-key': P.getProperty('GEMINI_API_KEY') },
