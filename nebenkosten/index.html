@@ -61,7 +61,7 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stro
 <script>
 const F=[['EG','EG','',''],['1. OG','1OG','',''],['2. OG','2OG','',''],['3. OG','3OG','',''],['DG','DG','','']];
 const P=[['ueb','Verbrauch Übergabezähler (kWh)'],['kost','Fernwärmekosten gesamt (€)'],['as','Nebenkosten Heizung Haus 1, A+S (€)'],['gp','Grundkostenanteil (%)'],['zu','Zuschlag virtueller Zähler Haus 1 (kWh)'],['h2w','Summe Wohnungszähler Haus 2 (kWh)']];
-const PS=[['skost','Stromkosten Allgemeinzähler Haus 1 (€)'],['strom','Heizungsstrom (kWh), nur ohne Zählerstände'],['skost2','Stromkosten Allgemeinzähler Haus 2 (€)'],['a1','Heizungsstrom Anteil Haus 1'],['a2','Heizungsstrom Anteil Haus 2']];
+const PS=[['skost','Stromkosten Allgemeinzähler Haus 1 (€)'],['strom','Heizungsstrom (kWh), nur ohne Zählerstände'],['a1','Heizungsstrom Anteil Haus 1'],['a2','Heizungsstrom Anteil Haus 2']];
 const F2=[['Wohnung 1',''],['Wohnung 2',''],['Wohnung 3',''],['Wohnung 4',''],['Wohnung 5',''],['Wohnung 6',''],['Wohnung 7',''],['Wohnung 8',''],['Wohnung 9',''],['Wohnung 10','']];
 const HELP={
 ueb:'Jahresverbrauch laut Rechnung der Versorger, nicht der Zählerstand. 1 MWh = 1000 kWh.',
@@ -71,12 +71,12 @@ gp:'Anteil nach Wohnfläche, erlaubt sind 30 bis 50 %. Der Rest wird nach Verbra
 zu:'Verlust zwischen virtuellem Zähler und Wohnungen. Nur wenn Haus 1 virtuell ist.',
 h2w:'Summe der 10 Wohnungszähler. Dient nur der Verlustanzeige.',
 skost:'<b>Rein:</b> Jahresrechnung dieses Zählers mit Grund- und Arbeitspreis. <b>Raus:</b> Mahngebühren, Baustrom, Reparaturen, neue Lampen.',
-skost2:'Wie bei Haus 1, aber für den Zähler von Haus 2.',
+
 strom:'Nur eintragen, wenn keine Stände vom Heizungsstromzähler vorliegen.',
 a1:'Teil am Heizungsstrom, zum Beispiel nach Zahl der Pumpen: Haus 1 eine.',
 a2:'Haus 2 zwei Pumpen.'};
 const hint=k=>HELP[k]?`<div class="note" style="margin-top:4px">${HELP[k]}</div>`:'';
-const METER={b:'Allgemeinstrom Haus 2',w1:'Zähler Haus 1',w2:'Zähler Haus 2',a:'Allgemeinstrom Haus 1',h:'Heizungsstrom'};
+const METER={w1:'Zähler Haus 1',w2:'Zähler Haus 2',a:'Allgemeinstrom Haus 1',h:'Heizungsstrom'};
 const base={a1:'1',a2:'1',zu:'0',gp:'30',ueb:'',kost:'',as:'',strom:'',h2w:'',skost:'',skost2:'',ba:'',be:'',mh2:'',vz0:'',vz1:'',vz2:'',vz3:'',vz4:'',m1:'v',m2:'v',w1a:'',w1e:'',w2a:'',w2e:'',aa:'',ae:'',ha:'',he:''};
 const yr=(end,p)=>({end,p:{...base,...p}});
 const DEF={y:String(new Date().getFullYear()-1),m2:F.map(f=>''),theme:'light',out:false,years:{[new Date().getFullYear()-1]:yr(['','','','',''],{})}};
@@ -132,7 +132,7 @@ function stichtag(t,y){
  return out(end.v+rate*(W(B)-W(end.t)),near?'umgerechnet':'geschätzt',end,ref)}
 const startE=i=>stichtag('e'+i,S.y-1).v, endE=i=>stichtag('e'+i,S.y).v;
 const oldE=k=>stichtag('p'+k,S.y-1).v, newE=k=>stichtag('p'+k,S.y).v;
-function adjusted(){const list=[...F.map((f,i)=>['e'+i,'Wohnung '+f[0]]),...['a','h','b','w1','w2'].filter(k=>k[0]!='w'||Y().p['m'+k[1]]=='r').map(k=>['p'+k,METER[k]])];
+function adjusted(){const list=[...F.map((f,i)=>['e'+i,'Wohnung '+f[0]]),...['a','h','w1','w2'].filter(k=>k[0]!='w'||Y().p['m'+k[1]]=='r').map(k=>['p'+k,METER[k]])];
  return list.flatMap(([t,name])=>[S.y-1,+S.y].map(y=>({name,y,...stichtag(t,y)})).filter(x=>x.art))}
 const estTable=()=>{const l=adjusted();return l.length?`<h4>Auf den Stichtag umgerechnete und geschätzte Stände</h4><table><tr><th>Zähler</th><th>Stichtag</th><th>Stand</th><th>Art</th><th>aus Ablesung vom</th></tr>${l.map(x=>`<tr><td>${x.name}</td><td>31.12.${x.y}</td><td>${fm(num(x.v),1)}</td><td>${x.art}</td><td>${x.von}</td></tr>`).join('')}</table><div style="font-size:10px">Wärmezähler nach Gradtagzahlen (VDI 2067), Stromzähler zeitanteilig nach Tagen. Geschätzte Werte sind keine Ablesungen.</div>`:''};
 const estHtml=()=>{const l=adjusted();return l.length?`<div class="card"><h2>Stand zum 31.12.</h2><div class="note">Damit wird gerechnet. Deine Eingaben bleiben unverändert.</div>${l.map(x=>`<div style="border-top:1px solid var(--ln);padding:6px 0"><b>${x.name}</b> · 31.12.${x.y}: ${x.art=='nicht umrechenbar'?'':fm(num(x.v),1)+' · '}<span style="color:${x.art=='umgerechnet'?'#0a84ff':'#c77700'}">${x.art=='geschätzt'?'⚠&#xFE0E; ':''}${x.art}</span><br><small>Ablesung vom ${x.von}</small></div>`).join('')}</div>`:''};
@@ -183,7 +183,7 @@ function calc(){
 const field=(label,key,val,mode='decimal')=>`<label><span>${label}</span><input id="${key}" inputmode="${mode}" value="${String(val).replace(/"/g,'&quot;')}"></label>`;
 const pair=k=>field('Stand 31.12.'+(S.y-1),'p_'+k+'a',old(k)??'')+field('Stand 31.12.'+S.y,'p_'+k+'e',Y().p[k+'e']);
 function houses(){return[1,2].map(n=>{const m=Y().p['m'+n];return`<div class="card"><h2>${METER['w'+n]}</h2><div class="seg">${[['v','Virtuell'],['r','Reell']].map(o=>`<button data-m="${n}${o[0]}" class="${m==o[0]?'on':''}">${o[1]}</button>`).join('')}</div>${m=='r'?pair('w'+n):''}<div id="w${n}"></div></div>`}).join('')+
- ['a','h','b'].map(k=>`<div class="card"><h2>${METER[k]}</h2>${pair(k)}<div id="s_${k}"></div></div>`).join('')+ablCard()}
+ ['a','h'].map(k=>`<div class="card"><h2>${METER[k]}</h2>${pair(k)}<div id="s_${k}"></div></div>`).join('')+ablCard()}
 const DF={a1:'Haus 1',a2:'Haus 2',n1:F.map(f=>f[0]),nr1:F.map(f=>''),n2:F2.map(f=>f[0]),a:'',h:'',b:'',w1:'',w2:'',ue:''};
 const ST=k=>S.st?.[k]??DF[k];
 function stamm(){F.forEach((f,i)=>{const n=S.st?.['n1_'+i];f[0]=esc(n??DF.n1[i]);f[1]=esc(n??['EG','1OG','2OG','3OG','DG'][i]);f[2]=esc(S.st?.['nr1_'+i]??DF.nr1[i])});
@@ -191,7 +191,7 @@ function stamm(){F.forEach((f,i)=>{const n=S.st?.['n1_'+i];f[0]=esc(n??DF.n1[i])
 const ABL=()=>Y().abl??=(Object.keys(S.years).filter(y=>+y<+S.y&&S.years[y].abl?.length).sort().reverse().map(y=>S.years[y].abl.map(z=>[z[0],z[1],'']))[0]||[]);
 const ABD=()=>Y().abd??'';
 const stField=(l,k,d)=>field(l,'st_'+k,S.st?.[k]??d,'text');
-const stCard=()=>`<div class="card"><h2>Stammdaten ändern</h2>${stField('Adresse Haus 1','a1',DF.a1)}${stField('Adresse Haus 2','a2',DF.a2)}${F.map((f,i)=>stField('Haus 1, Wohnung '+(i+1),'n1_'+i,DF.n1[i])+stField('Zählernummer Wohnung '+(i+1),'nr1_'+i,DF.nr1[i])).join('')}${F2.map((f,i)=>stField('Haus 2, Wohnung '+(i+1),'n2_'+i,DF.n2[i])).join('')}${[['a','Nummer Allgemeinzähler Haus 1'],['h','Nummer Heizungsstromzähler'],['b','Nummer Allgemeinzähler Haus 2'],['w1','Nummer Wärmezähler Haus 1'],['w2','Nummer Wärmezähler Haus 2'],['ue','Nummer Übergabezähler']].map(([k,l])=>stField(l,k,DF[k])).join('')}</div>`;
+const stCard=()=>`<div class="card"><h2>Stammdaten ändern</h2>${stField('Adresse Haus 1','a1',DF.a1)}${stField('Adresse Haus 2','a2',DF.a2)}${F.map((f,i)=>stField('Haus 1, Wohnung '+(i+1),'n1_'+i,DF.n1[i])+stField('Zählernummer Wohnung '+(i+1),'nr1_'+i,DF.nr1[i])).join('')}${F2.map((f,i)=>stField('Haus 2, Wohnung '+(i+1),'n2_'+i,DF.n2[i])).join('')}${[['a','Nummer Allgemeinzähler Haus 1'],['h','Nummer Heizungsstromzähler'],['w1','Nummer Wärmezähler Haus 1'],['w2','Nummer Wärmezähler Haus 2'],['ue','Nummer Übergabezähler']].map(([k,l])=>stField(l,k,DF[k])).join('')}</div>`;
 const ablCard=()=>`<div class="card"><h2>Ableseprotokoll ${S.y}</h2>${field('Ablesedatum','abd',esc(ABD()),'text')}${ABL().map((z,j)=>`<div style="border-top:1px solid var(--ln);margin-top:8px">${field('Zähler','ab'+j+'_0',z[0],'text')}${field('Nummer','ab'+j+'_1',z[1],'text')}${field('Stand mit Einheit','ab'+j+'_2',z[2],'text')}${camRow(j,'abl')}</div>`).join('')}<button class="btn sec" id="ablAdd">Zeile hinzufügen</button><div class="note">Eine Zeile verschwindet aus dem PDF, wenn du alle drei Felder leerst.</div></div>`;
 let cloud={};try{cloud=JSON.parse(localStorage.getItem('nebenkosten-cloud'))||{}}catch(e){}
 let found=null,busy='';
@@ -202,7 +202,7 @@ async function api(action,data){
  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(cloud.url||'')||!cloud.token)throw new Error('Erst Web-App-Adresse und Zugangscode in den Einstellungen eintragen');
  const res=await fetch(cloud.url,{method:'POST',body:JSON.stringify({token:cloud.token,action,...data})});const j=await res.json();if(!j.ok)throw new Error(j.error||'Fehler');return j}
 const b64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok({name:f.name,mime:f.type||'application/pdf',data:r.result.split(',')[1]});r.onerror=no;r.readAsDataURL(f)});
-const KOSTEN={ueb:'Verbrauch Übergabezähler (kWh)',kost:'Fernwärmekosten (€)',as:'Nebenkosten Heizung (€)',skost:'Stromkosten Haus 1 (€)',skost2:'Stromkosten Haus 2 (€)',strom:'Heizungsstrom (kWh)'};
+const KOSTEN={ueb:'Verbrauch Übergabezähler (kWh)',kost:'Fernwärmekosten (€)',as:'Nebenkosten Heizung (€)',skost:'Stromkosten Haus 1 (€)',strom:'Heizungsstrom (kWh)'};
 const zahl=v=>Number.isFinite(v)?String(v).replace('.',','):'';
 function toItems(d){
  const it=[],add=(label,wert,quelle,ziel)=>{if(wert!==''&&wert!=null)it.push({label,wert:String(wert),quelle:quelle||'',ziel,on:true})};
@@ -324,7 +324,7 @@ function out(){const eb=$('estbox');if(eb)eb.innerHTML=estHtml();
  F.forEach((f,i)=>{const e=$('v'+i);if(e)e.innerHTML=c.v[i]<0?'<div class="warn">Neuer Stand ist kleiner als der alte.</div>':`<div class="r"><span>Verbrauch ${S.y}</span><b>${fm(c.v[i])} kWh</b></div>`});
  const row=(a,b)=>`<div class="r"><span>${a}</span><b>${b}</b></div>`;
  [1,2].forEach(n=>{const real=c['r'+n];$('w'+n).innerHTML=row((real?'Verbrauch':'Berechnet')+' '+S.y,fm(c['h'+n])+' kWh')+(real?'':`<div class="note">${n==1?'Wohnungszähler plus Zuschlag':'Übergabezähler minus Haus 1'}</div>`)});
- $('s_b').innerHTML=row('Verbrauch '+S.y,fm(diff('b'))+' kWh');$('s_a').innerHTML=row('Verbrauch '+S.y,fm(c.ges)+' kWh');$('s_h').innerHTML=row('Verbrauch '+S.y,fm(c.hz)+' kWh');
+ $('s_a').innerHTML=row('Verbrauch '+S.y,fm(c.ges)+' kWh');$('s_h').innerHTML=row('Verbrauch '+S.y,fm(c.hz)+' kWh');
  $('s2').innerHTML=abrechnung(c)+stromHTML(c)+`<div class="card"><h2>Jahresverbrauch ${S.y}</h2><div class="big">${fm(c.sum)} kWh</div><div class="note">Heizkosten Haus 1</div><div class="big">${eur(c.k1)}</div>${row('Strom Heizung Haus 1',eur(c.hk*c.q))}${row('Allgemeinstrom Haus 1',eur(c.rk))}${row('Kosten gesamt','<span class="big">'+eur(c.k1+c.hk*c.q+c.rk)+'</span>')}${c.miss.length?`<div class="warn">Es fehlt: ${c.miss.join(', ')}</div>`:''}${c.h2<0?'<div class="warn">Übergabezähler ist kleiner als der Verbrauch von Haus 1.</div>':''}</div>`+
  `<div class="card"><h2>Kosten je Wohnung ${S.y}</h2><table style="width:100%;border-collapse:collapse;font-size:13px;text-align:right"><tr style="color:var(--mu)"><th style="text-align:left">Wohnung</th><th>Heizung</th><th>Strom</th><th>Gesamt</th></tr>${F.map((f,i)=>{const x=c.fl[i];return`<tr style="border-top:1px solid var(--ln)"><td style="text-align:left;padding:8px 0">${f[0]}</td><td>${eur(x.g+x.vk)}</td><td>${eur(x.bs+x.al)}</td><td><b>${eur(x.tot)}</b></td></tr>`}).join('')}</table>${Number.isFinite(c.fl[0].bs+c.fl[0].al)?'':'<div class="warn">Es fehlen Stromkosten oder Zählerstände.</div>'}</div>`+
  F.map((f,i)=>{const x=c.fl[i];return`<div class="card"><h2>${f[0]} <span>${fm(x.v)} kWh</span></h2>${row('Grundkosten (m²)',eur(x.g))}${row('Verbrauchskosten',eur(x.vk))}${row('Heizkosten','<b>'+eur(x.g+x.vk)+'</b>')}${row('Betriebsstrom Heizung',eur(x.bs))}${row('Allgemeinstrom (m²)',eur(x.al))}${row('Strom zusammen',eur(x.bs+x.al))}${row('Gesamt','<span class="big">'+eur(x.tot)+'</span>')}${Number.isFinite(x.vz)?row('Vorauszahlungen',eur(x.vz))+row(x.saldo>0?'Nachzahlung':'Guthaben',eur(Math.abs(x.saldo))):''}${Number.isFinite(x.tot)?'':'<div class="warn">Gesamt fehlt: Stromkosten und Stromstände eintragen.</div>'}</div>`}).join('')+
@@ -333,13 +333,13 @@ function out(){const eb=$('estbox');if(eb)eb.innerHTML=estHtml();
 function box(x,y,w,h,title,sub,o={}){const cx=x+w/2;return`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" style="fill:var(--card);stroke:${o.c||'var(--mu)'};stroke-width:1.5${o.d?';stroke-dasharray:5 3':''}"/><text x="${cx}" y="${y+(sub?h/2-4:h/2+5)}" text-anchor="middle" style="font-size:13px;font-weight:700;fill:${o.c||'var(--tx)'}">${title}</text>${sub?`<text x="${cx}" y="${y+h/2+13}" text-anchor="middle" style="font-size:12px;fill:var(--mu)">${sub}</text>`:''}`}
 const line=d=>`<path d="${d}" style="fill:none;stroke:var(--mu);stroke-width:2"/>`;
 function stromHTML(c){
- const m=S.m2b.map(num),mt=m.reduce((a,b)=>a+b,0),hz2=c.hk*(1-c.q),al2=c.p.skost2,hz1=c.hk*c.q;
+ const m=S.m2b.map(num),mt=m.reduce((a,b)=>a+b,0),hz2=c.hk*(1-c.q),hz1=c.hk*c.q;
  const row=(a,b)=>`<div class="r"><span>${a}</span><b>${b}</b></div>`;
  const tab=rows=>`<table style="width:100%;border-collapse:collapse;font-size:13px;text-align:right"><tr style="color:var(--mu)"><th style="text-align:left">Wohnung</th><th>Heizung</th><th>Allgemein</th><th>Summe</th></tr>${rows.map(x=>`<tr style="border-top:1px solid var(--ln)"><td style="text-align:left;padding:8px 0">${x[0]}</td><td>${eur(x[1])}</td><td>${eur(x[2])}</td><td><b>${eur(x[1]+x[2])}</b></td></tr>`).join('')}</table>`;
  const house=(n,hz,al)=>row('Haus '+n+' Heizungsstrom',eur(hz))+row('Haus '+n+' Allgemeinstrom',eur(al))+row('Haus '+n+' Strom gesamt','<b>'+eur(hz+al)+'</b>');
- return`<div class="card"><h2>Strom je Haus ${S.y}</h2>${house(1,hz1,c.rk)}${house(2,hz2,al2)}${row('Beide Häuser','<span class="big">'+eur(hz1+c.rk+hz2+al2)+'</span>')}</div>
+ return`<div class="card"><h2>Strom je Haus ${S.y}</h2>${house(1,hz1,c.rk)}${row('Haus 2 Heizungsstrom','<b>'+eur(hz2)+'</b>')}${row('Beide Häuser','<span class="big">'+eur(hz1+c.rk+hz2)+'</span>')}</div>
  <div class="card"><h2>Strom Haus 1 je Wohnung</h2>${tab(F.map((f,i)=>[f[0],c.fl[i].bs,c.fl[i].al]))}</div>
- <div class="card"><h2>Strom Haus 2 je Wohnung</h2>${tab(F2.map((f,i)=>[f[0],hz2*m[i]/mt,al2*m[i]/mt]))}<div class="note">Vorläufig: In Haus 2 ist alles nach Wohnfläche verteilt. Der Heizungsstrom muss wie die Heizkosten auch nach Verbrauch verteilt werden, dafür fehlen die Zählerstände der Wohnungen.</div></div>`}
+ <div class="card"><h2>Strom Haus 2 je Wohnung</h2><table style="width:100%;font-size:13px;text-align:right"><tr style="color:var(--mu)"><th style="text-align:left">Wohnung</th><th>Heizungsstrom</th></tr>${F2.map((f,i)=>`<tr><td style="text-align:left;padding:8px 0">${f[0]}</td><td><b>${eur(hz2*m[i]/mt)}</b></td></tr>`).join('')}</table><div class="note">Vorläufig: In Haus 2 ist alles nach Wohnfläche verteilt. Der Heizungsstrom muss wie die Heizkosten auch nach Verbrauch verteilt werden, dafür fehlen die Zählerstände der Wohnungen.</div></div>`}
 function schema(){
  const c=calc(),p=c.p,k=x=>fm(x)+' kWh';
  const pc=(a,b)=>Number.isFinite(a/b)?fm(a/b*100,1)+' %':'–';
@@ -366,21 +366,21 @@ $('main').addEventListener('scroll',()=>{const i=Math.round($('main').scrollLeft
 let back,timer,flat=0;
 const esc=t=>String(t??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 function doc(c){
- const p=c.p,m=S.m2b.map(num),mt=m.reduce((a,b)=>a+b,0),heat2=p.kost-c.fw1,hs2=c.hk*(1-c.q),al2=p.skost2;
+ const p=c.p,m=S.m2b.map(num),mt=m.reduce((a,b)=>a+b,0),heat2=p.kost-c.fw1,hs2=c.hk*(1-c.q);
  const tab=(h,rows)=>`<table><tr>${h.map(t=>`<th>${t}</th>`).join('')}</tr>${rows.map(r=>`<tr class="${r.sum?'sum':''}">${r.map(t=>`<td>${t}</td>`).join('')}</tr>`).join('')}</table>`;
  const sm=r=>Object.assign(r,{sum:1}),add=a=>a.reduce((x,y)=>x+y,0);
  const h1=F.map((f,i)=>{const x=c.fl[i];return{n:f[0],v:[x.g+x.vk,x.bs,x.al,x.tot,x.vz,x.saldo]}});
- const h2=F2.map((f,i)=>{const sh=m[i]/mt,vz=num(Y().p['wz'+i]),t=(heat2+hs2+al2)*sh;return{n:f[0],v:[heat2*sh,hs2*sh,al2*sh,t,vz,t-vz]}});
- const flats=l=>tab(['Wohnung','Heizung','Heizungsstrom','Allgemeinstrom','Gesamt','Voraus­zahlung','Nachzahlung (+) / Guthaben (−)'],[...l.map(r=>[r.n,...r.v.map(eur)]),sm(['Summe',...[0,1,2,3,4,5].map(k=>eur(add(l.map(r=>r.v[k]))))])]);
+ const h2=F2.map((f,i)=>{const sh=m[i]/mt,vz=num(Y().p['wz'+i]),t=(heat2+hs2)*sh;return{n:f[0],v:[heat2*sh,hs2*sh,t,vz,t-vz]}});
+ const flats=(l,al)=>tab(['Wohnung','Heizung','Heizungsstrom',...(al?['Allgemeinstrom']:[]),'Gesamt','Voraus­zahlung','Nachzahlung (+) / Guthaben (−)'],[...l.map(r=>[r.n,...r.v.map(eur)]),sm(['Summe',...l[0].v.map((_,k)=>eur(add(l.map(r=>r.v[k]))))])]);
  return`<div class="doc"><h3>Kostenübersicht Heizung und Strom ${S.y}</h3><div>${esc(ST('a1'))} · ${esc(ST('a2'))} · 01.01.${S.y} bis 31.12.${S.y} · Stand ${new Date().toLocaleDateString('de-DE')}</div>
- <h4>Gesamtkosten</h4>${tab(['Kostenart','Haus 1','Haus 2','Zusammen'],[['Fernwärme',eur(c.fw1),eur(heat2),eur(p.kost)],['Nebenkosten der Heizung',eur(p.as),'–',eur(p.as)],['Heizungsstrom',eur(c.hk*c.q),eur(hs2),eur(c.hk)],['Allgemeinstrom',eur(c.rk),eur(al2),eur(c.rk+al2)],sm(['Summe',eur(c.k1+p.skost),eur(heat2+hs2+al2),eur(c.k1+p.skost+heat2+hs2+al2)])])}
- <h4>Haus 1 je Wohnung</h4>${flats(h1)}
+ <h4>Gesamtkosten</h4>${tab(['Kostenart','Haus 1','Haus 2','Zusammen'],[['Fernwärme',eur(c.fw1),eur(heat2),eur(p.kost)],['Nebenkosten der Heizung',eur(p.as),'–',eur(p.as)],['Heizungsstrom',eur(c.hk*c.q),eur(hs2),eur(c.hk)],['Allgemeinstrom',eur(c.rk),'–',eur(c.rk)],sm(['Summe',eur(c.k1+p.skost),eur(heat2+hs2),eur(c.k1+p.skost+heat2+hs2)])])}
+ <h4>Haus 1 je Wohnung</h4>${flats(h1,true)}
  <h4>Haus 2 je Wohnung</h4>${flats(h2)}
  <div style="margin-top:8px">Haus 2 ist nur nach Wohnfläche verteilt, weil die Zählerstände der Wohnungen fehlen. Ein Strich bedeutet: Wert noch nicht eingetragen.</div>
  ${estTable()}${monTable()}${posTable()}${docShots()}
  ${ABL().some(z=>history(z).some(e=>e.zw&&e.d.startsWith(S.y)))?`<h4>Zwischenablesungen ${S.y}</h4>${tab(['Zähler','Datum','Stand','Verbrauch seit davor'],ABL().flatMap(z=>rows(z).filter(e=>e.zw&&e.d.startsWith(S.y)).map(e=>[esc(z[0]),de(e.d),esc(e.v),diffText(e)])))}`:''}
  <h4 class="pb">Zähler und Verbräuche</h4>${tab(['Zähler','Nummer','Stand alt','Stand neu','Verbrauch kWh'],[...F.map((f,i)=>['Wärme Haus 1 '+f[0],f[2],fm(num(startE(i)))+(stichtag('e'+i,S.y-1).art?' *':''),fm(num(endE(i)))+(stichtag('e'+i,S.y).art?' *':''),fm(c.v[i])]),sm(['Summe Wohnungen Haus 1','','','',fm(c.sum)]),
- ...[['a','Allgemeinstrom Haus 1',esc(ST('a'))],['h','Heizungsstrom',esc(ST('h'))],['b','Allgemeinstrom Haus 2',esc(ST('b'))],['w1','Wärmezähler Haus 1',esc(ST('w1'))],['w2','Wärmezähler Haus 2',esc(ST('w2'))]].map(([k,n,nr])=>[n,nr,fm(num(oldE(k)),k=='h'?2:0)+(stichtag('p'+k,S.y-1).art?' *':''),fm(num(newE(k)),k=='h'?2:0)+(stichtag('p'+k,S.y).art?' *':''),fm(diff(k))]),
+ ...[['a','Allgemeinstrom Haus 1',esc(ST('a'))],['h','Heizungsstrom',esc(ST('h'))],['w1','Wärmezähler Haus 1',esc(ST('w1'))],['w2','Wärmezähler Haus 2',esc(ST('w2'))]].map(([k,n,nr])=>[n,nr,fm(num(oldE(k)),k=='h'?2:0)+(stichtag('p'+k,S.y-1).art?' *':''),fm(num(newE(k)),k=='h'?2:0)+(stichtag('p'+k,S.y).art?' *':''),fm(diff(k))]),
  ['Übergabezähler Versorger',esc(ST('ue')),'–','–',fm(p.ueb)],['10 Wohnungszähler Haus 2 (Summe)','–','–','–',fm(p.h2w)]])}
  ${ABL().some(z=>z.join(''))?`<h4>Ablesung${ABD()?' am '+esc(ABD()):''} laut Protokoll</h4>${tab(['Zähler','Nummer','Stand'],ABL().filter(z=>z.join('')).map(z=>z.map(esc)))}`:''}
  <h4>Wohnflächen und Verteilerschlüssel</h4>${tab(['Wohnung','Wohnfläche m²','Anteil am Haus'],[...F.map((f,i)=>{const a=S.m2.map(num);return['Haus 1 '+f[0],fm(a[i],2),fm(a[i]/add(a)*100,1)+' %']}),...F2.map((f,i)=>['Haus 2 '+f[0],fm(m[i],2),fm(m[i]/mt*100,1)+' %'])])}
@@ -426,7 +426,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(b.id=='del'){if(Object.keys(S.years).length<2)return toast('Ein Jahr muss bleiben');const old=structuredClone(S);const ys=Object.keys(S.years).sort();if(S.y==ys[0]){S.years[ys[1]].start=[...S.years[ys[0]].end];['w1','w2','a','h'].forEach(k=>S.years[ys[1]].p[k+'a']=S.years[ys[0]].p[k+'e'])}delete S.years[S.y];S.y=Object.keys(S.years).sort().pop();toast('Jahr gelöscht',()=>{S=old;save();all()})}
  else if(b.id=='undo'){$('toast').style.display='none';return back?.()}
  else if(b.id=='bak')return copy(JSON.stringify(S));
- else if(b.id=='csv'){const c=calc();return copy('Wohnung\tVerbrauch kWh\tGrundkosten\tVerbrauchskosten\tHeizkosten\tStrom Heizung\tStrom Allgemein\tGesamt\n'+F.map((f,i)=>{const x=c.fl[i];return[f[0],fm(x.v),fm(x.g,2),fm(x.vk,2),fm(x.g+x.vk,2),fm(x.bs,2),fm(x.al,2),fm(x.tot,2)].join('\t')}).join('\n')+'\n\nHaus 2\tStrom Heizung\tStrom Allgemein\n'+F2.map((f,i)=>{const m=S.m2b.map(num),t=m.reduce((a,b)=>a+b,0);return[f[0],fm(c.hk*(1-c.q)*m[i]/t,2),fm(c.p.skost2*m[i]/t,2)].join('\t')}).join('\n'))}
+ else if(b.id=='csv'){const c=calc();return copy('Wohnung\tVerbrauch kWh\tGrundkosten\tVerbrauchskosten\tHeizkosten\tStrom Heizung\tStrom Allgemein\tGesamt\n'+F.map((f,i)=>{const x=c.fl[i];return[f[0],fm(x.v),fm(x.g,2),fm(x.vk,2),fm(x.g+x.vk,2),fm(x.bs,2),fm(x.al,2),fm(x.tot,2)].join('\t')}).join('\n')+'\n\nHaus 2\tStrom Heizung\n'+F2.map((f,i)=>{const m=S.m2b.map(num),t=m.reduce((a,b)=>a+b,0);return[f[0],fm(c.hk*(1-c.q)*m[i]/t,2)].join('\t')}).join('\n'))}
  else if(b.id=='imp')return restore($('io').value);
  else if(b.id=='open')return $('file').click();
  else if(b.id=='save'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));const t=new Date();a.download='Heizkosten-Daten-'+t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')+'.json';document.body.append(a);a.click();a.remove();return toast('Datei gespeichert, siehe Downloads')}
