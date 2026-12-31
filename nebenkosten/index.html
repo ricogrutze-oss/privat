@@ -42,7 +42,7 @@ nav button.on{color:var(--tx);font-weight:700}
 nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .seg{display:flex;gap:6px;margin-top:6px}.seg button{flex:1;border:1px solid var(--ln);border-radius:12px}.seg .on{background:var(--tx);color:var(--card)}
 #toast{position:fixed;left:12px;right:12px;bottom:130px;background:#222;color:#fff;border-radius:12px;padding:6px 14px;display:none;justify-content:space-between;align-items:center}
-@media print{:root,:root[data-t=dark]{--bg:#fff;--card:#fff;--tx:#000;--mu:#444;--ln:#ccc}body{height:auto;display:block;overflow:visible;font-size:12px}header,nav,.act,#toast,#s0,#s1,#s4,#pdf,.sx{display:none!important}main{display:block;overflow:visible}section{overflow:visible;padding:0}.card{break-inside:avoid}#s3{break-before:page}}
+@media print{:root,:root[data-t=dark]{--bg:#fff;--card:#fff;--tx:#000;--mu:#444;--ln:#ccc}body{height:auto;display:block;overflow:visible;font-size:12px}header,nav,.act,#toast,#home,#s0,#s1,#s4,#pdf,.sx{display:none!important}main{display:block;overflow:visible}section{overflow:visible;padding:0}.card{break-inside:avoid}#s3{break-before:page}}
 .doc{background:#fff;color:#111;border-radius:6px;font-size:11px;line-height:1.45;padding:14px;border:1px solid #ccc;margin:0 auto 12px;max-width:760px}
 .doc{--bg:#fff;--card:#fff;--tx:#000;--mu:#444;--ln:#999}.doc .sch h2{font-size:12px;margin:10px 0 4px}.doc .sch svg{display:block;max-width:420px;margin:0 auto;break-inside:avoid}.doc .sch .note{color:#444;font-size:10px}.doc h4{break-after:avoid}.doc tr{break-inside:avoid}@media print{.doc .pb{break-before:page}}
 .doc h3{font-size:15px;margin:12px 0 2px}.doc h4{font-size:12px;margin:12px 0 4px;border-bottom:2px solid #111;padding-bottom:2px}
@@ -381,10 +381,12 @@ function doc(c){
  ['Übergabezähler Versorger',esc(ST('ue')),'–','–',fm(p.ueb)]])}
  ${ABL().some(z=>z.join(''))?`<h4>Ablesung${ABD()?' am '+esc(ABD()):''} laut Protokoll</h4>${tab(['Zähler','Nummer','Stand'],ABL().filter(z=>z.join('')).map(z=>z.map(esc)))}`:''}
  <h4>Wohnflächen und Verteilerschlüssel</h4>${tab(['Wohnung','Wohnfläche m²','Anteil am Haus'],[...F.map((f,i)=>{const a=S.m2.map(num);return['Haus 1 '+f[0],fm(a[i],2),fm(a[i]/add(a)*100,1)+' %']})])}
- <div style="margin-top:6px">Heizkosten Haus 1: ${fm(p.gp)} % nach Wohnfläche, ${fm(100-p.gp)} % nach Verbrauch. Heizungsstrom Haus 1 zu Haus 2: ${fm(p.a1)} : ${fm(p.a2)}. Allgemeinstrom nach Wohnfläche. Haus 2 derzeit vollständig nach Wohnfläche.</div>
+ <div style="margin-top:6px">Heizkosten Haus 1: ${fm(p.gp)} % nach Wohnfläche, ${fm(100-p.gp)} % nach Verbrauch. Heizungsstrom Haus 1 zu Haus 2: ${fm(p.a1)} : ${fm(p.a2)}. Allgemeinstrom nach Wohnfläche. Haus 2 wird pauschal ausgewiesen.</div>
  <h4 class="pb">Schema und Energiefluss</h4><div class="sch"></div></div>`}
 function abrechnung(c){
  return`<div class="card"><h2>Gesamtübersicht</h2>${self===top?'<button class="btn" id="pdoc">Kostenübersicht als PDF</button>':'<div class="note">PDF geht nur in der heruntergeladenen HTML-Datei.</div>'}</div>${doc(c)}`}
+const fillSch=()=>{const e=document.querySelector('.doc .sch');if(e)e.innerHTML=[...$('s3').querySelectorAll('.card')].slice(0,2).map(x=>x.innerHTML).join('')};
+addEventListener('beforeprint',()=>{if(document.querySelector('.doc')){fillSch();document.body.classList.add('pdoc')}});
 function restore(text){try{const n=JSON.parse(text);if(!n.years||!n.years[n.y]||!Array.isArray(n.m2)||!Object.values(n.years).every(y=>Array.isArray(y.end)&&y.p))throw 0;
  Object.values(n.years).forEach(y=>y.p={...base,...y.p});n.m2b??=S.m2b;replace(n,'Daten geladen')}catch(x){toast('Keine gültige Sicherung')}}
 function replace(n,msg){const old=S;S=n;save();all();toast(msg,()=>{S=old;save();all()})}
@@ -414,7 +416,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(b.id=='pdf'){document.body.classList.remove('pdoc');return print()}
  if(d.p)return show(+d.p);
  if(b.id=='tocost')return show(1);
- if(b.id=='pdoc'){schema();document.querySelector('.doc .sch').innerHTML=[...$('s3').querySelectorAll('.card')].slice(0,2).map(x=>x.innerHTML).join('');document.body.classList.add('pdoc');return print()}
+ if(b.id=='pdoc'){schema();fillSch();document.body.classList.add('pdoc');return print()}
  if(d.f){show(0);return $('c'+d.f).scrollIntoView({behavior:'smooth',block:'nearest',inline:'start'})}
  if(d.m){Y().p['m'+d.m[0]]=d.m[1]}else if(d.y)S.y=d.y;else if(d.th)S.theme=d.th;
  else if(b.id=='go')return show(page?2:1);
