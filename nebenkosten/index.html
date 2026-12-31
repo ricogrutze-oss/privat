@@ -53,12 +53,15 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stro
 </style>
 </head>
 <body>
+<a id="home" href="../" hidden style="display:block;padding:10px 16px 0;min-height:44px;color:#0a84ff;text-decoration:none;font-weight:600">← Toolbox</a>
 <header id="stories"></header>
 <main id="main"><section id="s0"></section><section id="s1"></section><section id="s2"></section><section id="s3"></section><section id="s4"></section></main>
 <div class="act"><button class="btn" id="go">Weiter</button></div>
 <nav id="nav"></nav>
 <div id="toast"><span id="tm"></span><button id="undo" style="color:#6cb8ff">Rückgängig</button></div>
 <script>
+try{if(self!==top&&top.location.origin===location.origin)top.location.replace(location.href)}catch(e){}
+if(location.pathname.includes('/nebenkosten/'))document.getElementById('home').hidden=false;
 const F=[['EG','EG','',''],['1. OG','1OG','',''],['2. OG','2OG','',''],['3. OG','3OG','',''],['DG','DG','','']];
 const P=[['ueb','Verbrauch Übergabezähler (kWh)'],['kost','Fernwärmekosten gesamt (€)'],['as','Nebenkosten Heizung Haus 1, A+S (€)'],['gp','Grundkostenanteil (%)'],['zu','Zuschlag virtueller Zähler Haus 1 (kWh)']];
 const PS=[['skost','Stromkosten Allgemeinzähler Haus 1 (€)'],['strom','Heizungsstrom (kWh), nur ohne Zählerstände'],['a1','Heizungsstrom Anteil Haus 1'],['a2','Heizungsstrom Anteil Haus 2']];
