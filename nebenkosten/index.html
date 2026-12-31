@@ -175,7 +175,7 @@ function calc(){
  const k1=fw1+p.as;
  const ges=pos(diff('a'));
  const hz=Number.isFinite(diff('h'))?pos(diff('h')):p.strom;
- const preis=p.skost/ges,hk=hz*preis;
+ const preis=p.skost/ges,hk=p.skost===0?0:hz*preis;
  const q=p.a1/(p.a1+p.a2);
  const m=S.m2.map(num),mt=m.reduce((a,b)=>a+b,0);
  const g=k1*p.gp/100,vb=k1-g;
