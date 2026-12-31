@@ -77,7 +77,7 @@ a1:'Teil am Heizungsstrom, zum Beispiel nach Zahl der Pumpen: Haus 1 eine.',
 a2:'Haus 2 zwei Pumpen.'};
 const hint=k=>HELP[k]?`<div class="note" style="margin-top:4px">${HELP[k]}</div>`:'';
 const METER={w1:'Zähler Haus 1',w2:'Zähler Haus 2',a:'Allgemeinstrom Haus 1',h:'Heizungsstrom'};
-const base={a1:'1',a2:'1',zu:'0',gp:'30',ueb:'',kost:'',as:'',strom:'',h2w:'',skost:'',skost2:'',ba:'',be:'',mh2:'',vz0:'',vz1:'',vz2:'',vz3:'',vz4:'',m1:'v',m2:'v',w1a:'',w1e:'',w2a:'',w2e:'',aa:'',ae:'',ha:'',he:''};
+const base={a1:'1',a2:'2',zu:'0',gp:'30',ueb:'',kost:'',as:'',strom:'',h2w:'',skost:'',skost2:'',ba:'',be:'',mh2:'',vz0:'',vz1:'',vz2:'',vz3:'',vz4:'',m1:'v',m2:'v',w1a:'',w1e:'',w2a:'',w2e:'',aa:'',ae:'',ha:'',he:''};
 const yr=(end,p)=>({end,p:{...base,...p}});
 const DEF={y:String(new Date().getFullYear()-1),m2:F.map(f=>''),theme:'light',out:false,years:{[new Date().getFullYear()-1]:yr(['','','','',''],{})}};
 const KEY='nebenkosten-v1';let S=structuredClone(DEF);
@@ -422,7 +422,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(d.m){Y().p['m'+d.m[0]]=d.m[1]}else if(d.y)S.y=d.y;else if(d.th)S.theme=d.th;
  else if(b.id=='go')return show(page?2:1);
  else if(b.id=='out')S.out=!S.out;
- else if(b.id=='add'){const l=Math.max(...Object.keys(S.years));S.years[l+1]=yr(['','','','',''],{m1:S.years[l].p.m1,m2:S.years[l].p.m2});S.y=String(l+1)}
+ else if(b.id=='add'){const l=Math.max(...Object.keys(S.years));S.years[l+1]=yr(['','','','',''],{m1:S.years[l].p.m1,m2:S.years[l].p.m2,a1:S.years[l].p.a1,a2:S.years[l].p.a2});S.y=String(l+1)}
  else if(b.id=='del'){if(Object.keys(S.years).length<2)return toast('Ein Jahr muss bleiben');const old=structuredClone(S);const ys=Object.keys(S.years).sort();if(S.y==ys[0]){S.years[ys[1]].start=[...S.years[ys[0]].end];['w1','w2','a','h'].forEach(k=>S.years[ys[1]].p[k+'a']=S.years[ys[0]].p[k+'e'])}delete S.years[S.y];S.y=Object.keys(S.years).sort().pop();toast('Jahr gelöscht',()=>{S=old;save();all()})}
  else if(b.id=='undo'){$('toast').style.display='none';return back?.()}
  else if(b.id=='bak')return copy(JSON.stringify(S));
