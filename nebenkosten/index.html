@@ -50,6 +50,7 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stro
 .doc .hd{display:flex;justify-content:space-between;gap:10px;white-space:pre-line}
 @media print{body.pdoc main>section>*:not(.doc){display:none!important}body.pdoc #s3{display:none!important}body.pdoc .doc{border:0;padding:0;max-width:none;font-size:11px;break-after:page}body.pdoc .doc:last-child{break-after:auto}}
 @media print{body:not(.pdoc) .doc{display:none}}
+#mdoc{display:none}@media print{body.pz>*:not(#mdoc){display:none!important}body.pz #mdoc{display:block!important;border:0;padding:0;max-width:none}}
 </style>
 </head>
 <body>
@@ -220,7 +221,27 @@ const ABL=()=>Y().abl??=(Object.keys(S.years).filter(y=>+y<+S.y&&S.years[y].abl?
 const ABD=()=>Y().abd??'';
 const stField=(l,k,d)=>field(l,'st_'+k,S.st?.[k]??d,'text');
 const stCard=()=>`<div class="card"><h2>Stammdaten ändern</h2>${stField('Adresse Haus 1','a1',DF.a1)}${stField('Adresse Haus 2','a2',DF.a2)}${F.map((f,i)=>stField('Haus 1, Wohnung '+(i+1),'n1_'+i,DF.n1[i])+stField('Zählernummer Wohnung '+(i+1),'nr1_'+i,DF.nr1[i])).join('')}${[['a','Nummer Allgemeinzähler Haus 1'],['h','Nummer Heizungsstromzähler'],['w1','Nummer Wärmezähler Haus 1'],['w2','Nummer Wärmezähler Haus 2'],['ue','Nummer Übergabezähler']].map(([k,l])=>stField(l,k,DF[k])).join('')}</div>`;
-const ablCard=()=>`<div class="card"><h2>Ableseprotokoll ${S.y}</h2>${field('Ablesedatum','abd',esc(ABD()),'text')}${ABL().map((z,j)=>`<div style="border-top:1px solid var(--ln);margin-top:8px">${field('Zähler','ab'+j+'_0',z[0],'text')}${field('Nummer','ab'+j+'_1',z[1],'text')}${field('Stand mit Einheit','ab'+j+'_2',z[2],'text')}${camRow(j,'abl')}</div>`).join('')}<button class="btn sec" id="ablAdd">Zeile hinzufügen</button><div class="note">Eine Zeile verschwindet aus dem PDF, wenn du alle drei Felder leerst.</div></div>`;
+// ---- Zählerstände eines Jahres als PDF mit Fotos ----
+const mdBtn=()=>self===top?`<button class="btn" data-mdoc="1">Zählerstände ${S.y} als PDF (mit Fotos)</button>`:'';
+function meterDoc(){
+ const y=S.y,tab=(h,r)=>`<table><tr>${h.map(t=>`<th>${t}</th>`).join('')}</tr>${r.map(x=>`<tr>${x.map(t=>`<td>${t}</td>`).join('')}</tr>`).join('')}</table>`;
+ const line=(name,a,e,ra,re)=>{const d=num(e)-num(a),m=(v,r)=>String(v??'')===''?'–':esc(v)+(num(v)!==num(r)?' *':'');return[name,m(a,ra),m(e,re),Number.isFinite(d)?fm(d)+' kWh':'–']};
+ const main=F.map((f,i)=>line(esc(f[0]+' · '+f[2]),startE(i),endE(i),start(i),Y().end[i]));
+ ['w1','w2','a','h'].forEach(k=>{if(k[0]=='w'&&Y().p['m'+k[1]]!='r')return;const a=old(k),e=Y().p[k+'e'];if(String(a??'')!==''||String(e??'')!=='')main.push(line(METER[k],a,e,a,e))});
+ const fig=f=>`<figure style="margin:0;width:48%;break-inside:avoid"><img src="${f.url}" alt="" style="width:100%;max-height:300px;object-fit:contain"><figcaption style="font-size:10px">${esc(f.name)} ${esc(f.nummer)} · ${de(f.d)}</figcaption></figure>`;
+ const pics=l=>l.length?`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${l.map(fig).join('')}</div>`:'';
+ const used=new Set(),date=iso(ABD());
+ const blocks=ABL().filter(z=>z.some(Boolean)).map(z=>{const ph=shot(z,y).reverse();ph.forEach(f=>used.add(f.key));
+  const h=rows(z).filter(x=>x.d==date||x.d.startsWith(y));
+  return`<h4>${esc(z[0])||'Zähler'}${z[1]?' · Nr. '+esc(z[1]):''}</h4>${z[2]?`<div>Stand: <b>${esc(z[2])}</b>${ABD()?' · abgelesen am '+esc(ABD()):''}</div>`:''}${h.length>1||h[0]?.diff!=null?tab(['Datum','Stand','Verbrauch seit vorher'],h.map(x=>[de(x.d)+(x.zw?' (Zwischenstand)':''),esc(x.v),diffText(x)])):''}${pics(ph)}${ph.length?'':'<div style="color:#666">Kein Foto vorhanden</div>'}`}).join('');
+ const rest=[...fotos.values()].filter(f=>f.y==y&&!used.has(f.key)).sort((a,b)=>a.name.localeCompare(b.name)||a.d.localeCompare(b.d));
+ return`<h3>Zählerstände ${y}</h3><div>Erstellt am ${de(today())}</div><h4>Übersicht</h4>${tab(['Zähler','31.12.'+(y-1),'31.12.'+y,'Verbrauch'],main)}<div style="font-size:9px">* zurück- bzw. rechnerisch ermittelter Wert</div>${blocks}${rest.length?'<h4>Weitere Fotos</h4>'+pics(rest):''}`}
+async function printMeters(){
+ let e=$('mdoc');if(!e){e=document.createElement('div');e.id='mdoc';e.className='doc';document.body.append(e)}
+ e.innerHTML=meterDoc();await Promise.all([...e.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})));
+ document.body.classList.remove('pdoc');document.body.classList.add('pz');print()}
+addEventListener('afterprint',()=>document.body.classList.remove('pz'));
+const ablCard=()=>`<div class="card"><h2>Ableseprotokoll ${S.y}</h2>${field('Ablesedatum','abd',esc(ABD()),'text')}${ABL().map((z,j)=>`<div style="border-top:1px solid var(--ln);margin-top:8px">${field('Zähler','ab'+j+'_0',z[0],'text')}${field('Nummer','ab'+j+'_1',z[1],'text')}${field('Stand mit Einheit','ab'+j+'_2',z[2],'text')}${camRow(j,'abl')}</div>`).join('')}<button class="btn sec" id="ablAdd">Zeile hinzufügen</button><div class="note">Eine Zeile verschwindet aus dem PDF, wenn du alle drei Felder leerst.</div>${mdBtn()}</div>`;
 let cloud={};try{cloud=JSON.parse(localStorage.getItem('nebenkosten-cloud'))||{}}catch(e){}
 let found=null,busy='';
 const upCard=()=>`<div class="card"><h2>Abrechnung hochladen</h2><div class="note">PDF oder Fotos der Abrechnungen und Rechnungen. Die Werte werden gelesen, du prüfst sie vor dem Übernehmen.</div><input type="file" id="docs" accept="application/pdf,image/*" multiple hidden><button class="btn" id="pick" ${busy?'disabled':''}>${busy||'Dateien auswählen'}</button>${found?foundHtml():''}</div>`;
@@ -411,9 +432,9 @@ function doc(c){
  <div style="margin-top:6px">Heizkosten Haus 1: ${fm(p.gp)} % nach Wohnfläche, ${fm(100-p.gp)} % nach Verbrauch. Heizungsstrom Haus 1 zu Haus 2: ${fm(p.a1)} : ${fm(p.a2)}. Allgemeinstrom nach Wohnfläche. Haus 2 wird pauschal ausgewiesen.</div>
  <h4 class="pb">Schema und Energiefluss</h4><div class="sch"></div></div>`}
 function abrechnung(c){
- return`<div class="card"><h2>Gesamtübersicht</h2>${self===top?'<button class="btn" id="pdoc">Kostenübersicht als PDF</button>':'<div class="note">PDF geht nur in der heruntergeladenen HTML-Datei.</div>'}</div>${doc(c)}`}
+ return`<div class="card"><h2>Gesamtübersicht</h2>${self===top?'<button class="btn" id="pdoc">Kostenübersicht als PDF</button>'+mdBtn():'<div class="note">PDF geht nur in der heruntergeladenen HTML-Datei.</div>'}</div>${doc(c)}`}
 const fillSch=()=>{const e=document.querySelector('.doc .sch');if(e)e.innerHTML=[...$('s3').querySelectorAll('.card')].slice(0,2).map(x=>x.innerHTML).join('')};
-addEventListener('beforeprint',()=>{if(document.querySelector('.doc')){fillSch();document.body.classList.add('pdoc')}});
+addEventListener('beforeprint',()=>{if(document.body.classList.contains('pz'))return;if(document.querySelector('.doc')){fillSch();document.body.classList.add('pdoc')}});
 function restore(text){try{const n=JSON.parse(text);if(!n.years||!n.years[n.y]||!Array.isArray(n.m2)||!Object.values(n.years).every(y=>Array.isArray(y.end)&&y.p))throw 0;
  Object.values(n.years).forEach(y=>y.p={...base,...y.p});n.m2b??=S.m2b;replace(n,'Daten geladen')}catch(x){toast('Keine gültige Sicherung')}}
 function replace(n,msg){const old=S;S=n;save();all();toast(msg,()=>{S=old;save();all()})}
@@ -431,6 +452,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(b.dataset.cam){camFor={j:+b.dataset.cam,ctx:b.dataset.ctx};return $('fcam').click()}
  if(b.id=='vclose')return closeShot();
  if(b.id=='vdel')return delShot();
+ if(d.mdoc)return printMeters();
  if(b.id=='csv')return saveTable();
  if(b.id=='zwdel'){const old=structuredClone(S);S.zw.pop();save();all();return toast('Gelöscht',()=>{S=old;save();all()})}
  if(b.id=='rdrop'){reads=[];return inputs()}
